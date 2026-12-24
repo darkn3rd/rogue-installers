@@ -32,6 +32,7 @@ bin/launcher/darwin-arm64:
 bin/launcher/linux:
 	$(MAKE) bin/launcher/linux-x86_64
 	$(MAKE) bin/launcher/linux-386
+	$(MAKE) bin/launcher/linux-arm64
 
 .PHONY: bin/launcher/linux-x86_64
 bin/launcher/linux-x86_64:
@@ -41,6 +42,10 @@ bin/launcher/linux-x86_64:
 bin/launcher/linux-386:
 	GOOS=linux GOARCH=386 go build -o ./bin/launcher-linux_386 ./substrate/launcher
 
+.PHONY: bin/launcher/linux-arm64
+bin/launcher/linux-arm64:
+	GOOS=linux GOARCH=arm64 go build -o ./bin/launcher-linux_arm64 ./substrate/launcher
+
 .PHONY: bin/launcher/all
 bin/launcher/all:
 	$(MAKE) bin/launcher/windows-x86_64
@@ -49,6 +54,7 @@ bin/launcher/all:
 	$(MAKE) bin/launcher/darwin-arm64
 	$(MAKE) bin/launcher/linux-x86_64
 	$(MAKE) bin/launcher/linux-386
+	$(MAKE) bin/launcher/linux-arm64
 
 .PHONY: clean
 clean:

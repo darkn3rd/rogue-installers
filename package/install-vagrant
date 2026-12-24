@@ -80,7 +80,7 @@ output_file="${output_dir}/vagrant-installed.zip"
 
 info "Packing Vagrant gem installation..."
 pushd "${substrate_dir}" > /dev/null || exit
-zip -q -r "${output_file}" . || exit
+zip -q -r -y "${output_file}" . || exit
 popd > /dev/null || exit
 
 # Clean up our substrate directory

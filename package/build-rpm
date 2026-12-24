@@ -30,6 +30,8 @@ if [[ "${installer_file}" = *"386"* ]]; then
     arch="i686"
 elif [[ "${installer_file}" = *"x86_64"* ]]; then
     arch="x86_64"
+elif [[ "${installer_file}" = *"arm64"* ]]; then
+    arch="aarch64"
 else
     fail "Cannot determine architecture from installer path (%s)" \
         "${installer_file}"
@@ -43,7 +45,7 @@ output_dir="$(pwd)" || exit
 popd > /dev/null || exit
 
 # Create our output file path
-output_path="${output_dir}/vagrant-${version}-${release}.${arch}.rpm"
+output_path="${output_dir}/vagrant-rogue-${version}-${release}.${arch}.rpm"
 
 # Create a working directory and expand the artifact
 install_dir="$(mktemp -d vagrant-install.XXXXXX)" || exit
@@ -59,6 +61,8 @@ package_dir="$(mktemp -d vagrant-package.XXXXXX)" || exit
 pushd "${package_dir}" > /dev/null || exit
 package_dir="$(pwd)" || exit
 popd > /dev/null || exit
+# mktemp makes it private, and the package would record that for /
+chmod 755 "${package_dir}" || exit
 
 info "Building package directory structure..."
 
@@ -73,10 +77,19 @@ mv "${install_dir}/embedded" "${package_dir}/opt/vagrant" || exit
 # Add helper scripts
 cp "${root}/package/support/rpm/vagrant" "${package_dir}/usr/bin" || exit
 
+# Fedora and RHEL expect each package's license here
+license_dir="${package_dir}/usr/share/licenses/vagrant-rogue"
+mkdir -p "${license_dir}" || exit
+{
+    printf "vagrant-rogue is an unofficial fork of HashiCorp's Vagrant: https://github.com/darkn3rd/rogue\n"
+    printf "The licenses of the software bundled with it are in /opt/vagrant/embedded/licenses\n\n"
+    cat "${package_dir}/opt/vagrant/embedded/gems/gems/vagrant-${version}/LICENSE" || exit
+} > "${license_dir}/LICENSE"
+
 info "Building package..."
 
 fpm -p "${output_path}" \
-    -n vagrant \
+    -n vagrant-rogue \
     -v "${version}" \
     -s dir \
     -t rpm \
@@ -84,11 +97,18 @@ fpm -p "${output_path}" \
     --architecture "${arch}" \
     --rpm-auto-add-directories \
     --rpm-digest sha256 \
+    --rpm-compression xz \
+    --rpm-summary "Vagrant with its own Ruby 4.0" \
+    --conflicts vagrant \
+    --depends "glibc >= 2.34" \
+    --depends libgcc \
+    --depends libxcrypt \
+    --rpm-tag "Recommends: openssh-clients" \
     --license "BUSL-1.1" \
-    --description "Vagrant is a tool for building and distributing development environments." \
-    --vendor "HashiCorp" \
-    --maintainer "HashiCorp <support@hashicorp.com>" \
-    --url "https://www.vagrantup.com" \
+    --description "Vagrant with its own Ruby 4.0, from the unofficial rogue fork" \
+    --vendor "darkn3rd" \
+    --maintainer "darkn3rd <7537882+darkn3rd@users.noreply.github.com>" \
+    --url "https://github.com/darkn3rd/rogue" \
     --epoch 0 \
     --iteration "${release}" \
     -C "${package_dir}" \

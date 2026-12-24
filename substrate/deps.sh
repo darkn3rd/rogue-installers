@@ -13,8 +13,8 @@
 # when no libraries need to be updated:
 
 # curl (.tar.gz) - https://curl.se/download.html
-curl_version="8.10.1"
-curl_shasum="d15ebab765d793e2e96db090f0e172d127859d78ca6f6391d7eafecfd894bbc0"
+curl_version="8.24.0"
+curl_shasum="879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4"
 
 # libarchive (.tar.gz) - https://github.com/libarchive/libarchive/releases
 libarchive_version="3.7.8"
@@ -69,16 +69,16 @@ libyaml_version="0.2.5"
 libyaml_shasum="c642ae9b75fee120b2d96c712538bd2cf283228d2337df2cf2988e3c02678ef4"
 
 # openssl (.tar.gz) - https://openssl-library.org/source/
-openssl_version="3.1.8"
-openssl_shasum="d319da6aecde3aa6f426b44bbf997406d95275c5c59ab6f6ef53caaa079f456f"
+openssl_version="3.5.10"
+openssl_shasum="809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
 
 # readline (.tar.gz) - https://ftp.gnu.org/gnu/readline/
 readline_version="8.3"
 readline_shasum="fe5383204467828cd495ee8d1d3c037a7eba1389c22bc6a041f627976f9061cc"
 
 # ruby (.zip) - https://cache.ruby-lang.org/pub/ruby/
-ruby_version="3.3.8"
-ruby_shasum="389b8deae02849e769855dea892c921d3387b6548209189837a00f1cdf353797"
+ruby_version="4.0.10"
+ruby_shasum="aaa2003c2dcb2bc18cbc8616c953884c6ccc551d6965d2e27bc6cf826ca3f9e0"
 
 # xz (.tar.gz) - https://tukaani.org/xz/#_stable
 xz_version="5.6.4"
@@ -93,8 +93,8 @@ libxcrypt_version="4.4.38"
 libxcrypt_shasum="80304b9c306ea799327f01d9a7549bdb28317789182631f1b54f4511b4206dd6"
 
 # cacert (.pem) - https://curl.se/docs/sslcerts.html
-cacert_version="2025-02-25"
-cacert_shasum="50a6277ec69113f00c5fd45f09e8b97a4b3e32daa35d3a95ab30137a55386cef"
+cacert_version="2026-12-03"
+cacert_shasum="e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12"
 
 # Only used for macOS
 # NOTE: The 10.12 SDK was the earliest version of the

@@ -2,4 +2,7 @@
 #
 # This script just forwards all arguments to the real vagrant binary.
 
-/opt/vagrant/bin/vagrant "$@"
+# Vagrant's own update check offers HashiCorp's releases, so it is off unless asked for
+export VAGRANT_CHECKPOINT_DISABLE="${VAGRANT_CHECKPOINT_DISABLE-1}"
+
+exec /opt/vagrant/bin/vagrant "$@"

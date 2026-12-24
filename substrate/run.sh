@@ -44,6 +44,12 @@ ruby_file="ruby-${ruby_version}.zip"                    # https://cache.ruby-lan
 xz_file="xz-${xz_version}.tar.gz"                     # https://tukaani.org/xz/xz-${xz_version}.tar.gz
 zlib_file="zlib-${zlib_version}.tar.gz"                # http://zlib.net/zlib-${zlib_version}.tar.gz
 cacert_file="cacert-${cacert_version}.pem"
+
+# Where to get the files that HashiCorp's cache doesn't have
+curl_url="https://github.com/curl/curl/releases/download/curl-${curl_version//./_}/${curl_file}"
+openssl_url="https://github.com/openssl/openssl/releases/download/openssl-${openssl_version}/${openssl_file}"
+ruby_url="https://cache.ruby-lang.org/pub/ruby/${ruby_version%.*}/${ruby_file}"
+cacert_url="https://curl.se/ca/${cacert_file}"
 # Used for centos builds
 libxcrypt_file="libxcrypt-${libxcrypt_version}.tar.xz" # https://github.com/besser82/libxcrypt/archive/v${VERSION}.tar.xz
 
@@ -90,8 +96,9 @@ function fetch() {
     local local_file="${1?Local file is required}"
     local remote_file="${2?Remote file is required}"
     local checksum="${3}"
+    local origin_url="${4:-${dep_cache}/${remote_file}}"
 
-    curl -f -L -s -o "${local_file}" "${dep_cache}/${remote_file}" ||
+    curl -f -L -s --retry 3 -o "${local_file}" "${origin_url}" ||
         error "Failed to download remote file (%s)" "${remote_file}"
 
     if [ -n "${checksum}" ]; then
@@ -152,7 +159,7 @@ uname=$(uname -a)
 
 if [[ "${uname}" = *"86_64"* ]]; then
     target_arch="x86_64"
-elif [[ "${uname}" = *"arm"* ]]; then
+elif [[ "${uname}" = *"arm"* ]] || [[ "${uname}" = *"aarch64"* ]]; then
     target_arch="arm64"
 else
     target_arch="386"
@@ -710,7 +717,7 @@ fi
 #       done to prevent issues when attempting to load the library.
 if needs_build "${tracker_file}" "openssl"; then
     info "   -> Building openssl..."
-    fetch openssl.tar.gz "${openssl_file}" "${openssl_shasum}" ||
+    fetch openssl.tar.gz "${openssl_file}" "${openssl_shasum}" "${openssl_url}" ||
         error "openssl download error encountered"
     tar -xzf openssl.tar.gz || exit
     pushd openssl-* > /dev/null || exit
@@ -741,6 +748,16 @@ EOF
 );
 EOF
         ./Configure zlib no-tests shared --prefix="${embed_dir}" --libdir=lib --openssldir="${embed_dir}" linux-64 || exit
+    elif [ "${target_os}" = "linux" ] && [ "${target_arch}" = "arm64" ]; then
+        cat <<'EOF' > ./Configurations/99-vagrant.conf
+(
+    "linux-arm64" => {
+        inherit_from => [ 'linux-aarch64' ],
+        shlib_variant => "-vagrant",
+    }
+);
+EOF
+        ./Configure zlib no-tests shared --prefix="${embed_dir}" --libdir=lib --openssldir="${embed_dir}" linux-arm64 || exit
     else
         ./Configure --prefix="${embed_dir}" --libdir=lib --openssldir="${embed_dir}" zlib shared || exit
     fi
@@ -803,7 +820,7 @@ fi
 # curl
 if needs_build "${tracker_file}" "curl"; then
     info "   -> Building curl..."
-    fetch curl.tar.gz "${curl_file}" "${curl_shasum}" ||
+    fetch curl.tar.gz "${curl_file}" "${curl_shasum}" "${curl_url}" ||
         error "curl download error encountered"
     tar -xzf curl.tar.gz || exit
     pushd curl-* > /dev/null || exit
@@ -863,7 +880,7 @@ fi
 # ruby
 if needs_build "${tracker_file}" "ruby"; then
     info "   -> Building ruby..."
-    fetch ruby.zip "${ruby_file}" "${ruby_shasum}" ||
+    fetch ruby.zip "${ruby_file}" "${ruby_shasum}" "${ruby_url}" ||
         error "ruby download error encountered"
     unzip -q ruby.zip || exit
     pushd ruby-* > /dev/null || exit
@@ -923,7 +940,7 @@ if [ -d "${embed_libdir}/gems" ]; then
     rm -rf "${embed_libdir}/gems"
 fi
 
-check_dirs=( "${embed_libdir}/3."* )
+check_dirs=( "${embed_libdir}/"[0-9].* )
 if [ -d "${check_dirs[0]}" ]; then
     rm -rf "${check_dirs[0]}"
 fi
@@ -933,7 +950,7 @@ fi
 # instead of static paths. This will allow for relocation
 # and let things like a `gem install` still function
 # correctly (This is macos only, at least for now)
-rbconf_files=( "${embed_dir}/lib/ruby/3."*/*-*/rbconfig.rb )
+rbconf_files=( "${embed_dir}/lib/ruby/"[0-9].*/*-*/rbconfig.rb )
 rbconfig_file="${rbconf_files[0]}"
 if [ ! -f "${rbconfig_file}" ]; then
     error "Failed to locate rbconfig.rb file for required modification"
@@ -1007,9 +1024,18 @@ cp "${root}/substrate/common/gemrc" "${embed_dir}/etc/gemrc" || exit
 
 # cacert
 info " -> Writing cacert.pem..."
-fetch ./cacert.pem "${cacert_file}" "${cacert_shasum}" ||
+fetch ./cacert.pem "${cacert_file}" "${cacert_shasum}" "${cacert_url}" ||
     error "cacert.pem download error encountered"
 mv ./cacert.pem "${embed_dir}/cacert.pem" || exit
+
+info " -> Copying the licenses of the bundled software..."
+for source_dir in "${cache_dir}"/*/; do
+    license_dir="${embed_dir}/licenses/$(basename "${source_dir}")"
+    while IFS= read -r license_file; do
+        mkdir -p "${license_dir}" || exit
+        cp "${license_file}" "${license_dir}/" || exit
+    done < <(find "${source_dir}" -maxdepth 1 -type f \( -iname 'copying*' -o -iname 'licen[cs]e*' -o -iname 'bsdl' -o -iname 'legal' -o -iname 'copyright*' \))
+done
 
 info " -> Cleaning cruft..."
 rm -rf "${embed_dir}"/{certs,misc,private,openssl.cnf,openssl.cnf.dist}
@@ -1020,7 +1046,7 @@ rm -f "${tracker_file}"
 info " -> Packaging substrate..."
 output_file="${output_dir}/substrate_${target_ident}.zip"
 pushd "${build_dir}" > /dev/null || exit
-zip -q -r "${output_file}" . || exit
+zip -q -r -y "${output_file}" . || exit
 popd > /dev/null || exit
 
 info " -> Cleaning up..."
