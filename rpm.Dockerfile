@@ -27,7 +27,7 @@ RUN MAKEFLAGS="-j$(nproc)" ./substrate/run.sh /out
 FROM substrate AS install
 ARG ROGUE_TAG=v2.4.9-ng2.1
 ARG ROGUE_VERSION=2.4.9.ng2.1
-ARG ROGUE_SHA256=4b439dbad2cec1a002cc36ea48b254deda583f911ce43a8eb934684f26332860
+ARG ROGUE_SHA256=7b5f0cc9367d506b07865cc96785da3db4704c75bf60c451003ef5621002189b
 # for a gem that is not released yet, name another place to get it from
 ARG ROGUE_URL=https://github.com/darkn3rd/rogue/releases/download/${ROGUE_TAG}/vagrant-${ROGUE_VERSION}.gem
 COPY package package
