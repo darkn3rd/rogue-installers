@@ -17,20 +17,20 @@ curl_version="8.24.0"
 curl_shasum="879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4"
 
 # libarchive (.tar.gz) - https://github.com/libarchive/libarchive/releases
-libarchive_version="3.7.8"
-libarchive_shasum="a123d87b1bd8adb19e8c187da17ae2d957c7f9596e741b929e6b9ceefea5ad0f"
+libarchive_version="3.8.12"
+libarchive_shasum="6f7a14d9988277aa115ef9b6c83a4aaae8e0ff0aa5861ed1e743dbd81f4d7454"
 
 # libffi (.tar.gz) - https://github.com/libffi/libffi/releases
 libffi_version="3.4.7"
 libffi_shasum="138607dee268bdecf374adf9144c00e839e38541f75f24a1fcf18b78fda48b2d"
 
 # libgcrypt (.tar.bz2) - https://gnupg.org/download/index.html
-libgcrypt_version="1.11.0"
-libgcrypt_shasum="09120c9867ce7f2081d6aaa1775386b98c2f2f246135761aae47d81f58685b9c"
+libgcrypt_version="1.12.5"
+libgcrypt_shasum="e44f3071bd66b6b06b7982af42bef28001984f7ea240f9fa74b575202686cbdd"
 
 # libgpg-error (.tar.bz2) - https://gnupg.org/download/index.html
-libgpg_error_version="1.51"
-libgpg_error_shasum="be0f1b2db6b93eed55369cdf79f19f72750c8c7c39fc20b577e724545427e6b2"
+libgpg_error_version="1.62"
+libgpg_error_shasum="d83366a8b18ed79fcd8225bf5711bf7091edde40728b6a490b8ad0a7c012efd7"
 
 # libgmp (.tar.bz2) - https://gmplib.org/download/gmp/
 libgmp_version="6.3.0"
@@ -57,16 +57,16 @@ libunistring_version="1.3"
 libunistring_shasum="8ea8ccf86c09dd801c8cac19878e804e54f707cf69884371130d20bde68386b7"
 
 # libxml2 (.tar.xz) - https://download.gnome.org/sources/libxml2/2.12/
-libxml2_version="2.12.10"
-libxml2_shasum="c3d8c0c34aa39098f66576fe51969db12a5100b956233dc56506f7a8679be995"
+libxml2_version="2.15.4"
+libxml2_shasum="98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821"
 
 # libxslt (.tar.xz) - https://download.gnome.org/sources/libxslt/1.1/
-libxslt_version="1.1.39"
-libxslt_shasum="2a20ad621148339b0759c4d4e96719362dee64c9a096dbba625ba053846349f0"
+libxslt_version="1.1.45"
+libxslt_shasum="9acfe68419c4d06a45c550321b3212762d92f41465062ca4ea19e632ee5d216e"
 
 # libyaml (.tar.gz) - https://github.com/yaml/libyaml/releases
-libyaml_version="0.2.5"
-libyaml_shasum="c642ae9b75fee120b2d96c712538bd2cf283228d2337df2cf2988e3c02678ef4"
+libyaml_version="0.2.7"
+libyaml_shasum="0c39256b8be0fc689f5c7bfdea1bc9f3fb1fd648468fd3cc6fd375e09ffb6f13"
 
 # openssl (.tar.gz) - https://openssl-library.org/source/
 openssl_version="3.5.10"
@@ -81,12 +81,12 @@ ruby_version="4.0.10"
 ruby_shasum="aaa2003c2dcb2bc18cbc8616c953884c6ccc551d6965d2e27bc6cf826ca3f9e0"
 
 # xz (.tar.gz) - https://tukaani.org/xz/#_stable
-xz_version="5.6.4"
-xz_shasum="269e3f2e512cbd3314849982014dc199a7b2148cf5c91cedc6db629acdf5e09b"
+xz_version="5.8.5"
+xz_shasum="7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789"
 
 # zlib (.tar.gz) - https://zlib.net/
-zlib_version="1.3.1"
-zlib_shasum="9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23"
+zlib_version="1.4"
+zlib_shasum="02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
 
 # libxcrypt (.tar.xz) - https://github.com/besser82/libxcrypt/releases
 libxcrypt_version="4.4.38"

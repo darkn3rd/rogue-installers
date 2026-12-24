@@ -11,6 +11,7 @@ while [ -h "$csource" ] ; do csource="$(readlink "$csource")"; done
 root="$( cd -P "$( dirname "$csource" )/../" && pwd )"
 
 . "${root}/substrate/deps.sh"
+libssh2_patches="${root}/substrate/patches/libssh2"
 
 # This is the default SDK path which should be used within the rbconfig file
 MACOS_DEFAULT_SDK_PATH="/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk"
@@ -47,8 +48,16 @@ cacert_file="cacert-${cacert_version}.pem"
 
 # Where to get the files that HashiCorp's cache doesn't have
 curl_url="https://github.com/curl/curl/releases/download/curl-${curl_version//./_}/${curl_file}"
+libarchive_url="https://github.com/libarchive/libarchive/releases/download/v${libarchive_version}/${libarchive_file}"
+libgcrypt_url="https://gnupg.org/ftp/gcrypt/libgcrypt/${libgcrypt_file}"
+libgpg_error_url="https://gnupg.org/ftp/gcrypt/libgpg-error/${libgpg_error_file}"
+libxml2_url="https://download.gnome.org/sources/libxml2/${libxml2_version%.*}/${libxml2_file}"
+libxslt_url="https://download.gnome.org/sources/libxslt/${libxslt_version%.*}/${libxslt_file}"
+libyaml_url="https://github.com/yaml/libyaml/releases/download/${libyaml_version}/${libyaml_file}"
 openssl_url="https://github.com/openssl/openssl/releases/download/openssl-${openssl_version}/${openssl_file}"
 ruby_url="https://cache.ruby-lang.org/pub/ruby/${ruby_version%.*}/${ruby_file}"
+xz_url="https://github.com/tukaani-project/xz/releases/download/v${xz_version}/${xz_file}"
+zlib_url="https://github.com/madler/zlib/releases/download/v${zlib_version}/${zlib_file}"
 cacert_url="https://curl.se/ca/${cacert_file}"
 # Used for centos builds
 libxcrypt_file="libxcrypt-${libxcrypt_version}.tar.xz" # https://github.com/besser82/libxcrypt/archive/v${VERSION}.tar.xz
@@ -530,7 +539,7 @@ if [[ "$(uname -a)" = *"Linux"* ]]; then
     # libgpg_error
     if needs_build "${tracker_file}" "libgpg_error"; then
         info "   -> Building libgpg_error..."
-        fetch libgpg-error.tar.bz2 "${libgpg_error_file}" "${libgpg_error_shasum}" ||
+        fetch libgpg-error.tar.bz2 "${libgpg_error_file}" "${libgpg_error_shasum}" "${libgpg_error_url}" ||
             error "libgpg-error download error encountered"
         tar -xjf libgpg-error.tar.bz2 || exit
         pushd libgpg-error-* > /dev/null || exit
@@ -545,7 +554,7 @@ if [[ "$(uname -a)" = *"Linux"* ]]; then
     # libgcrypt
     if needs_build "${tracker_file}" "libgcrypt"; then
         info "   -> Building libgcrypt..."
-        fetch libgcrypt.tar.bz2 "${libgcrypt_file}" "${libgcrypt_shasum}" ||
+        fetch libgcrypt.tar.bz2 "${libgcrypt_file}" "${libgcrypt_shasum}" "${libgcrypt_url}" ||
             error "libgcrypt download error encountered"
         tar -xjf libgcrypt.tar.bz2 || exit
         pushd libgcrypt-* > /dev/null || exit
@@ -562,7 +571,7 @@ fi
 # xz
 if needs_build "${tracker_file}" "xz"; then
     info "   -> Building xz..."
-    fetch xz.tar.gz "${xz_file}" "${xz_shasum}" ||
+    fetch xz.tar.gz "${xz_file}" "${xz_shasum}" "${xz_url}" ||
         error "xz download error encountered"
     tar -xzf xz.tar.gz || exit
     pushd xz-* > /dev/null || exit
@@ -578,7 +587,7 @@ fi
 # zlib
 if needs_build "${tracker_file}" "zlib"; then
     info "   -> Building zlib..."
-    fetch zlib.tar.gz "${zlib_file}" "${zlib_shasum}" ||
+    fetch zlib.tar.gz "${zlib_file}" "${zlib_shasum}" "${zlib_url}" ||
         error "zlib download error encountered"
     tar -xzf zlib.tar.gz || exit
     pushd zlib-* > /dev/null || exit
@@ -593,7 +602,7 @@ fi
 # libxml2
 if needs_build "${tracker_file}" "libxml2"; then
     info "   -> Building libxml2..."
-    fetch libxml2.tar.xz "${libxml2_file}" "${libxml2_shasum}" ||
+    fetch libxml2.tar.xz "${libxml2_file}" "${libxml2_shasum}" "${libxml2_url}" ||
         error "libxml2 download error encountered"
     tar -xf libxml2.tar.xz || exit
     pushd libxml2-* > /dev/null || exit
@@ -609,7 +618,7 @@ fi
 # libxslt
 if needs_build "${tracker_file}" "libxslt"; then
     info "   -> Building libxslt..."
-    fetch libxslt.tar.xz "${libxslt_file}" "${libxslt_shasum}" ||
+    fetch libxslt.tar.xz "${libxslt_file}" "${libxslt_shasum}" "${libxslt_url}" ||
         error "libxslt download error encountered"
     tar -xf libxslt.tar.xz || exit
     pushd libxslt-* > /dev/null || exit
@@ -629,7 +638,7 @@ fi
 # libyaml
 if needs_build "${tracker_file}" "libyaml"; then
     info "   -> Building libyaml..."
-    fetch libyaml.tar.gz "${libyaml_file}" "${libyaml_shasum}" ||
+    fetch libyaml.tar.gz "${libyaml_file}" "${libyaml_shasum}" "${libyaml_url}" ||
         error "libyaml download error encountered"
     tar -xzf libyaml.tar.gz || exit
     pushd yaml-* > /dev/null || exit
@@ -774,6 +783,9 @@ if needs_build "${tracker_file}" "libssh2"; then
         error "libssh2 download error encountered"
     tar -xzf libssh2.tar.gz || exit
     pushd libssh2-* > /dev/null || exit
+    while read -r patch_file; do
+        patch -p1 < "${libssh2_patches}/${patch_file}" || exit
+    done < "${libssh2_patches}/series"
     rm -f config.sub
     cp ../libxml2-*/config.sub ./config.sub || exit
     ./configure --prefix="${embed_dir}" --disable-dependency-tracking --enable-shared \
@@ -787,7 +799,7 @@ fi
 # bsdtar / libarchive
 if needs_build "${tracker_file}" "libarchive"; then
     info "   -> Building bsdtar / libarchive..."
-    fetch libarchive.tar.gz "${libarchive_file}" "${libarchive_shasum}" ||
+    fetch libarchive.tar.gz "${libarchive_file}" "${libarchive_shasum}" "${libarchive_url}" ||
         error "libarchive download error encountered"
     tar -xzf libarchive.tar.gz || exit
     pushd libarchive-* > /dev/null || exit
