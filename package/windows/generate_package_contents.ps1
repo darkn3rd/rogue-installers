@@ -167,17 +167,18 @@ $env:TMP = $env:TEMP
 # Set the path to the SSL certificate bundle for rubygems to use
 $env:SSL_CERT_FILE = "${EmbeddedDirectory}\cacert.pem"
 
-# Install the pkg-config gem
+# Install the pkg-config gem, and fiddle: Vagrant and net-ssh need it on Windows, but
+# Ruby 4.0 no longer has it as a default gem, and rogue does not depend on it yet
 $PkgCfgProc = Start-Process `
   -File $RubyCmdPath `
-  -ArgumentList "-S","gem","install","pkg-config" `
+  -ArgumentList "-S","gem","install","pkg-config","fiddle" `
   -NoNewWindow `
   -PassThru
 $junkhandle = $PkgCfgProc.Handle
 $PkgCfgProc.WaitForExit()
 
 if ( $PkgCfgProc.ExitCode -ne 0 ) {
-    Write-Error "Failed to install pkg-config gem"
+    Write-Error "Failed to install the pkg-config and fiddle gems"
 }
 
 # Start the install process

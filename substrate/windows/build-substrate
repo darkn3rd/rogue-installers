@@ -19,14 +19,19 @@ cp "$launcher" "$work/bin/vagrant.exe"
 p=mingw-w64-ucrt-x86_64
 packages=(
   # Unix tools, for Vagrant and for building plugins
-  autoconf automake-wrapper bash bsdtar coreutils diffutils findutils gawk m4 make openssh patch
-  rsync sed
+  autoconf automake-wrapper bash bsdtar coreutils diffutils findutils gawk m4 make msys2-runtime
+  openssh patch rsync sed
   # Windows programs and libraries
   "$p-ruby" "$p-gcc" "$p-pkgconf" "$p-libtool"
   "$p-curl-winssl" "$p-file" "$p-grep" "$p-libarchive" "$p-libiconv" "$p-libxml2" "$p-libxslt"
 )
 pacman --sync --refresh --noconfirm --root "$embedded" "${packages[@]}"
 pacman --query --root "$embedded" >"$embedded/packages.txt"
+
+# With only Windows in PATH, so that this finds any missing library
+for tool in bash ssh rsync make; do
+  env -i SYSTEMROOT="$SYSTEMROOT" PATH=/c/Windows/System32 "$embedded/usr/bin/$tool.exe" "$([[ $tool == ssh ]] && echo -V || echo --version)"
+done
 
 ruby="$embedded/ucrt64/bin/ruby.exe"
 "$ruby" -v
