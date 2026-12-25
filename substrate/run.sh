@@ -309,10 +309,6 @@ if [[ "${target_os}" = "darwin" ]]; then
     info  " ** Configuring build for macOS"
 
     cross_configure_ruby+=(
-        "--with-rubylibprefix=${embed_libdir}/ruby"
-        "--with-rubyhdrdir=${embed_dir}/include"
-        "--includedir=${embed_dir}/include"
-        "--oldincludedir=${embed_dir}/include"
         "--enable-rpath"
         "--disable-yjit" # used if Rust is installed, which depends on the machine
         "--disable-zjit"
@@ -344,8 +340,6 @@ if [[ "${target_os}" = "darwin" ]]; then
         cross_configure_zlib+=("--archs=-arch arm64") # zlib specific configuration
         cross_configure_ruby+=(
             "--with-arch=arm64"
-            "--with-rubyarchprefix=${embed_libdir}/ruby/arm64"
-            "--with-rubyarchhdrdir=${embed_dir}/include/ruby/arm64"
         ) # ruby specific configuration
 
         if [ "${target_arch}" != "arm64" ]; then
@@ -405,8 +399,6 @@ if [[ "${target_os}" = "darwin" ]]; then
         cross_configure_zlib+=("--archs=-arch x86_64") # zlib specific configuration
         cross_configure_ruby+=(
             "--with-arch=x86_64"
-            "--with-rubyarchprefix=${embed_libdir}/ruby/x86_64"
-            "--with-rubyarchhdrdir=${embed_dir}/include/ruby/x86_64"
         ) # ruby specific configuration
 
         if [ "${target_arch}" != "x86_64" ]; then
@@ -945,7 +937,11 @@ if needs_build "${tracker_file}" "ruby"; then
         "${cross_configure[@]}" "${cross_configure_ruby[@]}" || exit
     make miniruby || exit
     make || exit
-    make install || exit
+    # On macOS, Ruby would install its headers below the path in SDKROOT
+    SDKROOT="" make install || exit
+    if ! SDKROOT="" "${embed_bindir}/ruby" -rmkmf -e 'exit File.exist?("#{$arch_hdrdir}/ruby/config.h")'; then
+        error "Ruby cannot find its header files"
+    fi
     mark_build "${tracker_file}" "ruby"
 
     export CFLAGS="${orig_cflags}"

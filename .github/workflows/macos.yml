@@ -67,13 +67,6 @@ jobs:
           curl -fsSL -o vagrant.gem "https://github.com/darkn3rd/rogue/releases/download/${ROGUE_TAG}/vagrant-${ROGUE_VERSION}.gem"
           echo "${ROGUE_SHA256}  vagrant.gem" | shasum -a 256 -c
           ./package/darwin/install_vagrant out/substrate_darwin_${{ matrix.arch }}.zip vagrant.gem installed_darwin_${{ matrix.arch }}.zip
-      - name: Show where Ruby looks for its headers
-        if: failure()
-        run: |
-          cd /opt/vagrant/embedded
-          find include -name ruby.h -o -name config.h
-          grep -n 'hdrdir\|includedir\|TOPDIR\|"prefix"\|SDKROOT' lib/ruby/4.0.0/*-darwin*/rbconfig.rb
-          ./bin/ruby -e 'puts RbConfig::CONFIG.values_at("prefix", "rubyhdrdir", "rubyarchhdrdir", "topdir", "SDKROOT").inspect, RbConfig::TOPDIR.inspect'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installed-${{ matrix.arch }}
