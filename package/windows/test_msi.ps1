@@ -101,7 +101,7 @@ $env:Path += ";${Install}\bin"
 New-Item -ItemType Directory -Force "C:\project" | Out-Null
 Set-Location "C:\project"
 Test-That "vagrant --version" { vagrant --version | Assert-Output "Vagrant 2.4.9.ng2.1" }
-Set-Content Vagrantfile 'puts "RB=#{RUBY_VERSION} #{RUBY_PLATFORM} #{RbConfig.ruby}"', 'require "openssl"; puts OpenSSL::OPENSSL_LIBRARY_VERSION', 'Vagrant.configure("2") { |c| }'
+Set-Content Vagrantfile 'puts "RB=#{RUBY_VERSION} #{RUBY_PLATFORM} #{RbConfig.ruby}"', 'require "openssl"; puts OpenSSL::OPENSSL_LIBRARY_VERSION', 'Vagrant.configure("2") { |c| c.vm.box = "roboxes/alpine318" }'
 Test-That "vagrant runs the embedded Ruby" { vagrant validate | Assert-Output "RB=4.0.10 x64-mingw-ucrt C:/Program Files/Vagrant/embedded/ucrt64/bin/ruby.exe" }
 Remove-Item Vagrantfile
 Test-That "every native gem loads" {
@@ -138,7 +138,8 @@ Test-That "a plugin with C code compiles and runs" {
     try { & "${Embedded}\ucrt64\bin\ruby.exe" -S gem build native-plugin.gemspec } finally { $env:Path = $old }
     vagrant plugin install .\vagrant-native-test-0.0.1.gem
     if ($LASTEXITCODE -ne 0) { throw "install failed" }
-    vagrant plugin list | Assert-Output "native plugin says"
+    # vagrant plugin list does not load plugins, but this does
+    vagrant validate | Assert-Output "native plugin says"
 }
 Test-That "vagrant plugin list" { vagrant plugin list | Assert-Output "vagrant-env" }
 
