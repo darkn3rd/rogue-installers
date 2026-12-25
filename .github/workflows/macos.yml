@@ -39,7 +39,7 @@ jobs:
           sudo rm -rf /opt/vagrant
           sudo mkdir -p /opt/vagrant
           sudo chown "$(whoami)" /opt/vagrant
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: cache
         with:
           path: out/substrate_darwin_${{ matrix.arch }}.zip
@@ -56,6 +56,12 @@ jobs:
           MAKEFLAGS="-j$(sysctl -n hw.ncpu)" ./substrate/run.sh out > substrate.log || { tail -n 150 substrate.log; exit 1; }
         env:
           MACOS_TARGET: ${{ matrix.arch }}
+      # Saved right away, so that it is kept if a later step fails
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: out/substrate_darwin_${{ matrix.arch }}.zip
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Install the Vagrant gem
         run: |
           curl -fsSL -o vagrant.gem "https://github.com/darkn3rd/rogue/releases/download/${ROGUE_TAG}/vagrant-${ROGUE_VERSION}.gem"

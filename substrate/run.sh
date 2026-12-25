@@ -316,6 +316,7 @@ if [[ "${target_os}" = "darwin" ]]; then
         "--enable-rpath"
         "--disable-yjit" # used if Rust is installed, which depends on the machine
         "--disable-zjit"
+        "--disable-dtrace" # its tool does not accept the compiler flags set below
     )
 
     # Only find the embedded libraries, not Homebrew's
@@ -436,6 +437,8 @@ if [[ "${target_os}" = "darwin" ]]; then
     export CXXFLAGS="${CFLAGS}"
     export CPPFLAGS="${CFLAGS}"
     export LDFLAGS="${LDFLAGS} -mmacosx-version-min=${macos_deployment_target} ${ISYSROOT} -Wl,-rpath,${embed_libdir}"
+    # Leave room for the paths added to the libraries later
+    export LDFLAGS="${LDFLAGS} -Wl,-headerpad_max_install_names"
 else
     export CFLAGS="${CFLAGS} -fPIC"
     export CXXFLAGS="${CXXFLAGS} ${CFLAGS}"
@@ -857,7 +860,7 @@ if [ "${target_os}" = "darwin" ]; then
     # Update the base libraries
     libcontent=( "${embed_libdir}/"* )
     for libpath in "${libcontent[@]}"; do
-        if [[ "${libpath}" != *".dylib" ]]; then
+        if [[ "${libpath}" != *".dylib" ]] || [ -L "${libpath}" ]; then
             continue
         fi
         name_id="$(otool -D "${libpath}")" || exit
