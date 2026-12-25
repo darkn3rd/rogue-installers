@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>vagrant-rogue</id>
+    <!-- The version Windows shows: 2.4.9.ng2.1 is 2.4.9.21 -->
+    <version>2.4.9.21</version>
+    <title>Vagrant (rogue)</title>
+    <authors>darkn3rd</authors>
+    <owners>darkn3rd</owners>
+    <projectUrl>https://github.com/darkn3rd/rogue</projectUrl>
+    <licenseUrl>https://github.com/darkn3rd/rogue/blob/v2.4.9-ng2.1/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectSourceUrl>https://github.com/darkn3rd/rogue/tree/v2.4.9-ng2.1</projectSourceUrl>
+    <packageSourceUrl>https://github.com/darkn3rd/rogue-installers/tree/ruby-4/chocolatey</packageSourceUrl>
+    <bugTrackerUrl>https://github.com/darkn3rd/rogue/issues</bugTrackerUrl>
+    <releaseNotes>https://github.com/darkn3rd/rogue/releases/tag/v2.4.9-ng2.1</releaseNotes>
+    <tags>vagrant-rogue vagrant virtualization virtual-machine development ruby cli</tags>
+    <summary>Unofficial fork of Vagrant that includes Ruby 4.0</summary>
+    <description><![CDATA[
+Vagrant builds and manages development environments in virtual machines. This is an unofficial fork of [HashiCorp's Vagrant](https://github.com/hashicorp/vagrant) that includes Ruby 4.0. It is not a HashiCorp release, and HashiCorp does not support it.
+
+- It needs 64-bit Windows, and a provider such as VirtualBox or Hyper-V to run virtual machines.
+- It can't be installed next to HashiCorp's Vagrant. If you have the `vagrant` package, first run `choco uninstall vagrant`.
+- The installer is not signed. This package checks its SHA-256 checksum.
+- Package version 2.4.9.21 is Vagrant 2.4.9.ng2.1.
+]]></description>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>
