@@ -330,7 +330,6 @@ $largs = @(
     "-ext", "WixUIExtension",
     "-ext", "WixUtilExtension",
     "-spdb",
-    "-v",
     "-cultures:en-us",
     "-loc", "${InstallerDirectory}\vagrant-en-us.wxl",
     "-out", ".\vagrant.msi",
@@ -363,5 +362,6 @@ if ( $LightProc.ExitCode -ne 0 ) {
 $OutputPath = "${Destination}\vagrant-rogue_${VagrantVersion}_windows_amd64.msi"
 
 Move-Item -Force -Path .\vagrant.msi -Destination $OutputPath
+Pop-Location
 
 Write-Output "Vagrant installer build complete: ${OutputPath}"
