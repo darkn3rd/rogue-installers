@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+
+# Makes the installer package from the output of combine_installs. The package is not signed.
+
+csource="${BASH_SOURCE[0]}"
+while [ -h "$csource" ] ; do csource="$(readlink "$csource")"; done
+root="$( cd -P "$( dirname "$csource" )/../../" && pwd )"
+
+. "${root}/package/common-setup"
+
+if [ "${#}" -ne 3 ]; then
+    error "Usage: %s INSTALL-DIR VAGRANT-VERSION OUTPUT-FILE" "${0}"
+fi
+
+install_dir="${1}"
+version="${2}"
+output_file="$(file_directory "${3}")/${3##*/}"
+support="${root}/package/support/darwin"
+
+work_dir="$(mktemp -d)" || exit
+trap 'rm -rf "${work_dir}"' EXIT
+mkdir "${work_dir}/resources" || exit
+
+licenses=( "${install_dir}"/embedded/gems/gems/vagrant-[0-9]*/LICENSE )
+cp "${licenses[0]}" "${work_dir}/resources/license.txt" || exit
+cp "${support}/welcome.html" "${work_dir}/resources/" || exit
+# The installer also recognizes an installation of this package by this file
+install -m 755 "${support}/uninstall-vagrant-rogue" "${install_dir}/" || exit
+chmod 755 "${install_dir}" || exit
+
+info "Building the component package..."
+pkgbuild \
+    --root "${install_dir}" \
+    --identifier io.github.darkn3rd.vagrant-rogue \
+    --version "${version}" \
+    --install-location /opt/vagrant \
+    --scripts "${support}/scripts" \
+    "${work_dir}/core.pkg" || exit
+
+info "Building the installer package..."
+productbuild \
+    --distribution "${support}/distribution.xml" \
+    --resources "${work_dir}/resources" \
+    --package-path "${work_dir}" \
+    "${output_file}" || exit
+info "Package: %s" "${output_file}"

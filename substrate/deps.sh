@@ -102,3 +102,5 @@ cacert_shasum="e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12"
 # NOTE: Old SDK does not appear to work on arm, disable for now
 #macos_sdk_file="MacOSX10.12.sdk.tgz"
 #macos_deployment_target="10.12"
+# The earliest version the package is tested on. Also in package/support/darwin/distribution.xml.
+macos_deployment_target="15.0"

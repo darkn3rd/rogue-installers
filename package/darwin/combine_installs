@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+
+# Merges the arm64 and x86_64 installations into one that runs on both, and checks its binaries
+
+csource="${BASH_SOURCE[0]}"
+while [ -h "$csource" ] ; do csource="$(readlink "$csource")"; done
+root="$( cd -P "$( dirname "$csource" )/../../" && pwd )"
+
+. "${root}/package/common-setup"
+. "${root}/substrate/deps.sh"
+
+if [ "${#}" -ne 3 ]; then
+    error "Usage: %s ARM64-ZIP X86_64-ZIP OUTPUT-DIR" "${0}"
+fi
+
+output_dir="${3}"
+if [ -e "${output_dir}" ]; then
+    error "%s already exists" "${output_dir}"
+fi
+mkdir -p "${output_dir}" || exit
+output_dir="$(cd "${output_dir}" && pwd)" || exit
+work_dir="$(mktemp -d)" || exit
+trap 'rm -rf "${work_dir}"' EXIT
+
+info "Unpacking installations..."
+unzip -q "${1}" -d "${output_dir}" || exit
+unzip -q "${2}" -d "${work_dir}/x86_64" || exit
+
+function is_macho() {
+    [[ "$(file -b "${1}")" = *"Mach-O"* ]]
+}
+
+info "Merging..."
+merged=0
+while IFS= read -r -d '' path; do
+    path="${path#"${work_dir}/x86_64/"}"
+    x86="${work_dir}/x86_64/${path}"
+    target="${output_dir}/${path}"
+
+    if [ ! -e "${target}" ] && [ ! -L "${target}" ]; then
+        mkdir -p "$(dirname "${target}")" || exit
+        cp -pP "${x86}" "${target}" || exit
+    elif [ -L "${x86}" ] || cmp -s "${x86}" "${target}"; then
+        continue
+    elif [[ "${path}" = *.a ]] || is_macho "${x86}"; then
+        lipo -create "${target}" "${x86}" -output "${work_dir}/universal" ||
+            error "Cannot merge %s" "${path}"
+        # Written into the file to keep its permissions
+        cat "${work_dir}/universal" > "${target}" || exit
+        merged=$(( merged + 1 ))
+    elif [[ "${path}" = *.h ]]; then
+        info "  header with both variants: %s" "${path}"
+        {
+            printf "#if defined(__arm64__)\n"
+            cat "${target}"
+            printf "\n#else\n"
+            cat "${x86}"
+            printf "\n#endif\n"
+        } > "${work_dir}/header" || exit
+        cat "${work_dir}/header" > "${target}" || exit
+    else
+        info "  differs, kept arm64's: %s" "${path}"
+        diff "${target}" "${x86}" | head -n 6 >&2
+    fi
+done < <(find "${work_dir}/x86_64" \( -type f -o -type l \) -print0)
+info "Merged %s binaries" "${merged}"
+
+info "Checking binaries..."
+failures=0
+function bad() {
+    info "  %s: %s" "${1#"${output_dir}/"}" "${2}"
+    failures=$(( failures + 1 ))
+}
+while IFS= read -r -d '' path; do
+    is_macho "${path}" || continue
+
+    # These directories are for one processor each
+    if [[ "${path}" != *"/arm64-darwin/"* ]] && [[ "${path}" != *"/x86_64-darwin/"* ]]; then
+        lipo "${path}" -verify_arch arm64 x86_64 || bad "${path}" "only has $(lipo -archs "${path}")"
+    fi
+
+    codesign --verify "${path}" 2> /dev/null || [ "$(lipo -archs "${path}")" = "x86_64" ] ||
+        codesign --verify --architecture arm64 "${path}" || bad "${path}" "has no valid arm64 signature"
+
+    while IFS= read -r library; do
+        case "${library}" in
+            /usr/lib/*|/System/*|@rpath/*|@loader_path/*|@executable_path/*|/opt/vagrant/embedded/lib/*) ;;
+            *) bad "${path}" "needs ${library}" ;;
+        esac
+    done < <(otool -L "${path}" | sed -n 's/^[[:space:]]\(.*\) (compatibility.*/\1/p')
+
+    while IFS= read -r minimum; do
+        if [ "${minimum%%.*}" -gt "${macos_deployment_target%%.*}" ]; then
+            bad "${path}" "needs macOS ${minimum}"
+        fi
+    done < <(otool -l "${path}" | awk '$1 == "minos" { print $2 }')
+done < <(find "${output_dir}" -type f -print0)
+
+if [ "${failures}" -ne 0 ]; then
+    error "%s problem(s)" "${failures}"
+fi
+info "Universal installation: %s" "${output_dir}"

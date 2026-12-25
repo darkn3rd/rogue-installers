@@ -1,0 +1,153 @@
+#!/bin/bash
+
+# Installs the package and uses it. For a machine that can be thrown away, such as a GitHub runner.
+#
+#   test_pkg PKG [--older PKG]
+#
+# --older names a package of an earlier version, which is installed first to test upgrading.
+
+pkg="$(cd "$(dirname "${1}")" && pwd)/${1##*/}"
+older=""
+if [ "${2}" = "--older" ]; then
+    older="$(cd "$(dirname "${3}")" && pwd)/${3##*/}"
+fi
+install_dir=/opt/vagrant
+embedded="${install_dir}/embedded"
+id=io.github.darkn3rd.vagrant-rogue
+arch="$(uname -m)"
+brew="$(command -v brew)"
+failures=0
+
+function check() {
+    local name="${1}" output start="${SECONDS}"
+    shift
+    if output="$("${@}" 2>&1)"; then
+        echo "ok   ${name} ($(( SECONDS - start ))s)"
+    else
+        echo "FAIL ${name} ($(( SECONDS - start ))s)"
+        echo "${output}" | tail -n 40 | sed 's/^/       /'
+        failures=$(( failures + 1 ))
+    fi
+}
+# Runs a command that has to succeed and print the text
+function prints() {
+    local text="${1}" output
+    shift
+    output="$("${@}" 2>&1)" || { echo "${output}"; return 1; }
+    echo "${output}"
+    [[ "${output}" = *"${text}"* ]] || { echo "Expected: ${text}"; return 1; }
+}
+function install_pkg() { sudo installer -verboseR -pkg "${1}" -target /; }
+function refuses() {
+    local output
+    if output="$(install_pkg "${pkg}" 2>&1)"; then echo "It installed"; return 1; fi
+    echo "${output}"
+    [[ "${output}" = *"${1}"* ]]
+}
+function gone() {
+    if [ -e "${install_dir}" ]; then find "${install_dir}" | head -n 20; return 1; fi
+    if [ -L /usr/local/bin/vagrant ]; then echo "The command is still there"; return 1; fi
+    if pkgutil --pkg-info "${id}"; then return 1; fi
+}
+
+echo "=== macOS $(sw_vers -productVersion) ${arch}, ${pkg##*/}"
+
+# Nothing but macOS itself, so that Vagrant has to use what it comes with
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin
+export VAGRANT_HOME="${HOME}/vagrant-home"
+unset GEM_HOME GEM_PATH
+
+sudo mkdir -p /usr/local/opt/vagrant-rogue
+check "refuses to install next to Homebrew's" refuses "Homebrew's vagrant-rogue is installed"
+sudo rmdir /usr/local/opt/vagrant-rogue
+
+if [ -n "${older}" ]; then
+    check "the earlier version installs" install_pkg "${older}"
+    check "is the earlier version" prints "version: 2.4.9.ng2" pkgutil --pkg-info "${id}"
+    sudo touch "${install_dir}/left-over"
+    check "installs over it" install_pkg "${pkg}"
+    check "removed the earlier files" test ! -e "${install_dir}/left-over"
+else
+    check "installs" install_pkg "${pkg}"
+fi
+check "is this version" prints "version: 2.4.9.ng2.1" pkgutil --pkg-info "${id}"
+check "belongs to root" prints "root wheel" stat -f "%Su %Sg" "${embedded}/bin/ruby"
+check "the command is the package's" prints /usr/local/bin/vagrant which vagrant
+
+mkdir -p "${HOME}/project" && cd "${HOME}/project" || exit
+check "vagrant --version" prints "Vagrant 2.4.9.ng2.1" vagrant --version
+cat > Vagrantfile <<'RUBY'
+require "openssl"
+puts "RB=#{RUBY_VERSION} #{RUBY_PLATFORM} #{RbConfig.ruby}"
+puts OpenSSL::OPENSSL_LIBRARY_VERSION
+puts "CHECKPOINT=#{ENV["VAGRANT_CHECKPOINT_DISABLE"]}"
+Vagrant.configure("2") { |c| c.vm.box = "roboxes/alpine318"; c.vm.provider "docker" }
+RUBY
+check "vagrant runs the embedded Ruby" prints "RB=4.0.10 ${arch}-darwin ${embedded}/bin/ruby" vagrant validate --ignore-provider
+check "HashiCorp's update check is off" prints "CHECKPOINT=1" vagrant validate --ignore-provider
+rm Vagrantfile
+
+function embedded_ruby() {
+    env GEM_HOME="${embedded}/gems" GEM_PATH="${embedded}/gems" SSL_CERT_FILE="${embedded}/cacert.pem" \
+        "${embedded}/bin/ruby" "${@}"
+}
+# shellcheck disable=SC2016
+check "every native gem loads" embedded_ruby -e '
+    files = Dir["#{ENV["GEM_HOME"]}/extensions/#{Gem::Platform.local}/**/*.bundle"]
+    abort "only #{files}" if files.size < 3
+    files.each { |f| puts f; require f }
+    %w[psych zlib openssl fiddle readline].each { |lib| require lib }'
+check "changed files are noticed" embedded_ruby -e '
+    require "listen"; require "tmpdir"
+    dir = File.realpath(Dir.mktmpdir); seen = Queue.new
+    listener = Listen.to(dir) { |*changes| seen << changes }
+    abort "uses #{Listen::Adapter.select}" unless Listen::Adapter.select.name.end_with?("Darwin")
+    listener.start; sleep 2; File.write("#{dir}/a", "a")
+    abort "nothing seen" unless p(seen.pop(timeout: 20))'
+for tool in curl bsdtar; do
+    check "${tool} runs" "${embedded}/bin/${tool}" --version
+done
+check "vagrant init" prints "has been placed" vagrant init -m generic/alpine318
+check "vagrant box add over HTTPS" vagrant box add --provider docker --architecture amd64 --no-tty roboxes/alpine318
+check "vagrant box list" prints "roboxes/alpine318" vagrant box list
+check "vagrant plugin install" vagrant plugin install vagrant-env
+
+mkdir -p lib ext
+cat > native-plugin.gemspec <<'RUBY'
+Gem::Specification.new do |s|
+  s.name = "vagrant-native-test"; s.version = "0.0.1"; s.summary = "test"; s.authors = ["test"]
+  s.files = ["lib/vagrant-native-test.rb", "ext/extconf.rb", "ext/native_test.c"]
+  s.extensions = ["ext/extconf.rb"]
+end
+RUBY
+cat > lib/vagrant-native-test.rb <<'RUBY'
+require "native_test"
+puts "native plugin says #{NativeTest.zlib}"
+RUBY
+cat > ext/extconf.rb <<'RUBY'
+require "mkmf"
+have_library("z") && have_header("zlib.h") or abort "no zlib"
+create_makefile("native_test")
+RUBY
+cat > ext/native_test.c <<'C'
+#include <ruby.h>
+#include <zlib.h>
+static VALUE v(VALUE s) { return rb_str_new_cstr(zlibVersion()); }
+void Init_native_test(void) { rb_define_singleton_method(rb_define_module("NativeTest"), "zlib", v, 0); }
+C
+check "a plugin with C code builds" embedded_ruby -S gem build native-plugin.gemspec
+check "a plugin with C code installs" vagrant plugin install ./vagrant-native-test-0.0.1.gem
+# vagrant plugin list does not load plugins, but this does
+check "a plugin with C code runs" prints "native plugin says" vagrant validate --ignore-provider
+check "vagrant plugin list" prints "vagrant-env" vagrant plugin list
+
+cd / || exit
+check "uninstalls" sudo "${install_dir}/uninstall-vagrant-rogue"
+check "leaves nothing" gone
+
+check "HashiCorp's Vagrant installs" "${brew}" install --cask vagrant
+check "refuses to install next to it" refuses "HashiCorp's Vagrant is installed"
+check "leaves HashiCorp's working" prints "Vagrant 2.4" vagrant --version
+
+echo "${failures} failure(s)"
+[ "${failures}" -eq 0 ]

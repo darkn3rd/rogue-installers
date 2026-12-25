@@ -314,7 +314,12 @@ if [[ "${target_os}" = "darwin" ]]; then
         "--includedir=${embed_dir}/include"
         "--oldincludedir=${embed_dir}/include"
         "--enable-rpath"
+        "--disable-yjit" # used if Rust is installed, which depends on the machine
+        "--disable-zjit"
     )
+
+    # Only find the embedded libraries, not Homebrew's
+    export PKG_CONFIG_LIBDIR="${PKG_CONFIG_PATH}"
 
     # Set the host system value
     build_host="${host_arch}-apple-darwin"
@@ -324,7 +329,7 @@ if [[ "${target_os}" = "darwin" ]]; then
         info "   ** macOS build target architecture: arm64"
 
         # arm64 requires a deployment target of at least 11
-        macos_deployment_target="11.0"
+        macos_deployment_target="${macos_deployment_target:-11.0}"
         target_host="arm64-apple-darwin"
 
         # Modifications required to configure scripts for cross building

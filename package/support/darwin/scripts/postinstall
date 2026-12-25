@@ -1,19 +1,8 @@
-#!/usr/bin/env bash
+#!/bin/bash
 
-if [ ! -d /usr/local/bin ]; then
-  mkdir -p /usr/local/bin
+command=/usr/local/bin/vagrant
+if [ -e "${command}" ] && [ "$(readlink "${command}")" != /opt/vagrant/bin/vagrant ]; then
+    echo "${command} belongs to something else, so it was not replaced" >&2
+    exit 0
 fi
-
-# Create the symlink so that vagrant is available on the
-# PATH.
-ln -Fs "${2}/bin/vagrant" /usr/local/bin/vagrant
-
-# Remove old legacy Vagrant installation
-[ -d /Applications/Vagrant ] && rm -rf /Applications/Vagrant
-
-# In some cases the opt folder doesn't exists before Vagrant
-# install. This folder must be always hidden.
-chflags hidden /opt
-
-# Exit with a success code
-exit 0
+mkdir -p /usr/local/bin && ln -sfn /opt/vagrant/bin/vagrant "${command}"

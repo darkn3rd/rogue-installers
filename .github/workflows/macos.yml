@@ -1,0 +1,119 @@
+# Builds the macOS package, vagrant-rogue_VERSION_darwin_universal.pkg, and tests it
+name: macos
+
+on:
+  push:
+    branches: [macos-pkg]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ROGUE_TAG: v2.4.9-ng2.1
+  ROGUE_VERSION: 2.4.9.ng2.1
+  ROGUE_SHA256: 7b5f0cc9367d506b07865cc96785da3db4704c75bf60c451003ef5621002189b
+
+jobs:
+  contents:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        include:
+          - { os: macos-15, arch: arm64 }
+          - { os: macos-15-intel, arch: x86_64 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare
+        run: |
+          brew install bash automake
+          sudo xcode-select -s /Library/Developer/CommandLineTools
+          sudo rm -rf /opt/vagrant
+          sudo mkdir -p /opt/vagrant
+          sudo chown "$(whoami)" /opt/vagrant
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: out/substrate_darwin_${{ matrix.arch }}.zip
+          key: substrate-${{ matrix.os }}-${{ hashFiles('substrate/**', 'go.mod', 'Makefile') }}
+      - name: Build the substrate
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          CGO_ENABLED=0 make bin/launcher/darwin-${{ matrix.arch }}
+          MAKEFLAGS="-j$(sysctl -n hw.ncpu)" ./substrate/run.sh out > substrate.log || { tail -n 150 substrate.log; exit 1; }
+        env:
+          MACOS_TARGET: ${{ matrix.arch }}
+      - name: Install the Vagrant gem
+        run: |
+          curl -fsSL -o vagrant.gem "https://github.com/darkn3rd/rogue/releases/download/${ROGUE_TAG}/vagrant-${ROGUE_VERSION}.gem"
+          echo "${ROGUE_SHA256}  vagrant.gem" | shasum -a 256 -c
+          ./package/darwin/install_vagrant out/substrate_darwin_${{ matrix.arch }}.zip vagrant.gem installed_darwin_${{ matrix.arch }}.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installed-${{ matrix.arch }}
+          path: installed_darwin_${{ matrix.arch }}.zip
+          compression-level: 0
+          retention-days: 3
+
+  pkg:
+    needs: contents
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installed-*
+          merge-multiple: true
+      - name: Merge both processors
+        run: ./package/darwin/combine_installs installed_darwin_arm64.zip installed_darwin_x86_64.zip universal
+      - name: Build the package
+        run: |
+          ./package/darwin/build_pkg universal "${ROGUE_VERSION}" "dist/vagrant-rogue_${ROGUE_VERSION}_darwin_universal.pkg"
+          # The same contents as an earlier version, only for testing upgrades
+          ./package/darwin/build_pkg universal 2.4.9.ng2 older/older.pkg
+          ls -l dist
+          shasum -a 256 dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pkg
+          path: dist
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: older-pkg
+          path: older
+          compression-level: 0
+          retention-days: 3
+
+  test:
+    needs: pkg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, args: "" }
+          - { os: macos-15-intel, args: "" }
+          - { os: macos-26, args: "--older older-pkg/older.pkg" }
+          - { os: macos-26-intel, args: "--older older-pkg/older.pkg" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "*pkg"
+      - run: ./package/darwin/test_pkg pkg/vagrant-rogue_*.pkg ${{ matrix.args }}

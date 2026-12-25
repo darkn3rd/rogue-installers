@@ -1,2 +1,4 @@
 # Bash cannot run scripts with Windows line endings
 substrate/** text eol=lf
+package/darwin/** text eol=lf
+package/support/darwin/** text eol=lf

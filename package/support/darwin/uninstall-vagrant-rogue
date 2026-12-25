@@ -1,0 +1,14 @@
+#!/bin/bash
+
+# Removes what the vagrant-rogue package installed. Boxes, plugins and settings in ~/.vagrant.d stay.
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Please run this with sudo: sudo ${0}" >&2
+    exit 1
+fi
+if [ "$(readlink /usr/local/bin/vagrant)" = /opt/vagrant/bin/vagrant ]; then
+    rm -f /usr/local/bin/vagrant
+fi
+rm -rf /opt/vagrant || exit
+pkgutil --forget io.github.darkn3rd.vagrant-rogue > /dev/null
+echo "Vagrant (rogue) is removed. Boxes and plugins are still in ~/.vagrant.d"

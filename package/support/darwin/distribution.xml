@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Vagrant (rogue)</title>
+    <welcome file="welcome.html" mime-type="text/html" />
+    <license file="license.txt" mime-type="text/plain" />
+
+    <!-- Both processors, so that macOS does not ask for Rosetta -->
+    <options customize="never" hostArchitectures="arm64,x86_64" />
+    <domains enable_localSystem="true" />
+    <volume-check>
+        <allowed-os-versions>
+            <!-- The same as macos_deployment_target in substrate/deps.sh -->
+            <os-version min="15.0" />
+        </allowed-os-versions>
+    </volume-check>
+
+    <installation-check script="checkOtherVagrants()" />
+    <script><![CDATA[
+        function stop(message) {
+            my.result.title = 'Another Vagrant is installed';
+            my.result.message = message;
+            my.result.type = 'Fatal';
+            return false;
+        }
+        function checkOtherVagrants() {
+            var files = system.files;
+            if (files.fileExistsAtPath('/opt/vagrant/bin/vagrant') &&
+                !files.fileExistsAtPath('/opt/vagrant/uninstall-vagrant-rogue')) {
+                return stop("HashiCorp's Vagrant is installed. Please remove it first.");
+            }
+            // Homebrew on Intel also puts its vagrant command in /usr/local/bin
+            if (files.fileExistsAtPath('/usr/local/opt/vagrant-rogue')) {
+                return stop("Homebrew's vagrant-rogue is installed. Please remove it first: brew uninstall vagrant-rogue");
+            }
+            return true;
+        }
+    ]]></script>
+
+    <choices-outline>
+        <line choice="vagrant" />
+    </choices-outline>
+    <choice id="vagrant" title="Vagrant">
+        <pkg-ref id="io.github.darkn3rd.vagrant-rogue">core.pkg</pkg-ref>
+    </choice>
+</installer-gui-script>

@@ -1,5 +1,10 @@
-#!/usr/bin/env bash
+#!/bin/bash
 
-[ -d /opt/vagrant ] && rm -rf /opt/vagrant/
-
+# Upgrades start from an empty directory. Anything but this package's own is left alone.
+if [ -e /opt/vagrant/uninstall-vagrant-rogue ]; then
+    rm -rf /opt/vagrant
+elif [ -e /opt/vagrant/bin/vagrant ]; then
+    echo "Another Vagrant is installed in /opt/vagrant. Please remove it first." >&2
+    exit 1
+fi
 exit 0

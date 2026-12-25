@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+
+# Installs the Vagrant gem into a substrate, for the processor this runs on. It works in
+# /opt/vagrant, where the package installs too, so that the native gems link to the right place.
+# That directory has to exist, and be empty and writable.
+
+csource="${BASH_SOURCE[0]}"
+while [ -h "$csource" ] ; do csource="$(readlink "$csource")"; done
+root="$( cd -P "$( dirname "$csource" )/../../" && pwd )"
+
+. "${root}/package/common-setup"
+
+if [ "${#}" -ne 3 ]; then
+    error "Usage: %s SUBSTRATE-FILE VAGRANT-GEM OUTPUT-FILE" "${0}"
+fi
+
+substrate_file="$(file_directory "${1}")/${1##*/}"
+vagrant_gem="$(file_directory "${2}")/${2##*/}"
+output_file="$(file_directory "${3}")/${3##*/}"
+install_dir="/opt/vagrant"
+embed_dir="${install_dir}/embedded"
+
+if [ -n "$(ls -A "${install_dir}")" ]; then
+    error "%s is not empty" "${install_dir}"
+fi
+
+info "Unpacking substrate..."
+unzip -q "${substrate_file}" -d "${install_dir}" || exit
+
+export GEM_PATH="${embed_dir}/gems"
+export GEM_HOME="${GEM_PATH}"
+export GEMRC="${embed_dir}/etc/gemrc"
+export SSL_CERT_FILE="${embed_dir}/cacert.pem"
+export PATH="${embed_dir}/bin:${PATH}"
+# Only the embedded libraries, not Homebrew's
+export PKG_CONFIG_LIBDIR="${embed_dir}/lib/pkgconfig"
+
+info "Installing Vagrant RubyGem..."
+# The "ruby" platform compiles native gems here, instead of fetching ones made for other systems
+gem install --platform ruby "${vagrant_gem}" || exit
+
+rm -f "${GEM_HOME}/cache/"*.gem
+find "${GEM_HOME}" \( -name '*.o' -o -name mkmf.log -o -name gem_make.out \) -delete || exit
+
+info "Packing Vagrant installation..."
+cd "${install_dir}" || exit
+rm -f "${output_file}"
+zip -q -r -y "${output_file}" . || exit
+info "Vagrant installation: %s" "${output_file}"
