@@ -15,9 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ROGUE_TAG: v2.4.9-ng2.1
+  # v2.4.9-ng2.1
+  ROGUE_COMMIT: be0a8a7e42e509f8299d0d9bb8983a99e712e365
   ROGUE_VERSION: 2.4.9.ng2.1
-  ROGUE_SHA256: 7b5f0cc9367d506b07865cc96785da3db4704c75bf60c451003ef5621002189b
 
 jobs:
   contents:
@@ -37,10 +37,11 @@ jobs:
         env:
           MSYSTEM: UCRT64
           CHERE_INVOKING: 1
+      - name: Build the Vagrant gem
+        shell: bash
+        run: ./package/build-gem "${ROGUE_COMMIT}" "${ROGUE_VERSION}" vagrant.gem
       - name: Install the Vagrant gem
         run: |
-          Invoke-WebRequest "https://github.com/darkn3rd/rogue/releases/download/${env:ROGUE_TAG}/vagrant-${env:ROGUE_VERSION}.gem" -OutFile vagrant.gem
-          if ((Get-FileHash vagrant.gem).Hash -ne $env:ROGUE_SHA256) { throw "The gem has a different checksum" }
           .\package\windows\generate_package_contents.ps1 -Substrate out\substrate_windows_x86_64.zip -VagrantGem vagrant.gem -Destination out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
