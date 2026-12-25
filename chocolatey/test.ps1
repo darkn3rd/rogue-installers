@@ -35,10 +35,11 @@ function Test-That([string]$Name, [scriptblock]$Check) {
     $script:Failures++
 }
 # Runs Chocolatey, and fails unless it ends as expected and prints the text
-function Invoke-Choco([string[]]$Arguments, [string]$Text = "", [switch]$Fails) {
+function Invoke-Choco([string[]]$Arguments, [string]$Text = "", [switch]$Fails, [switch]$AllowReboot) {
     $output = @(choco @Arguments --no-progress 2>&1 | ForEach-Object { "$_" })
     $code = $LASTEXITCODE
     $output
+    if ($AllowReboot -and $code -eq 3010) { $code = 0 }
     if (($code -ne 0) -ne [bool]$Fails) { throw "choco $($Arguments -join ' ') ended with ${code}" }
     if (-not ($output -join "`n").Contains($Text)) { throw "Expected '${Text}'" }
 }
@@ -60,7 +61,7 @@ Test-That "packs" { Invoke-Choco pack, "${PSScriptRoot}\vagrant-rogue.nuspec", -
 $InstallArguments = "vagrant-rogue", "--source", $Packages, "-y"
 
 if ($HashiCorp) {
-    Test-That "HashiCorp's Vagrant installs" { Invoke-Choco install, vagrant, --version, 2.4.9, -y }
+    Test-That "HashiCorp's Vagrant installs" { Invoke-Choco install, vagrant, --version, 2.4.9, -y -AllowReboot }
     Test-That "refuses to install next to it, and says why" { Invoke-Choco (@("install") + $InstallArguments) "HashiCorp's Vagrant is installed. Please remove it first" -Fails }
     Test-That "leaves HashiCorp's working" { Assert-Vagrant "Vagrant 2.4.9" }
     Write-Host "${script:Failures} failure(s)"

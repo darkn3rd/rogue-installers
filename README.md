@@ -27,6 +27,19 @@ Windows Server 2022 and 2025. The MSI is an artifact of each run, named after it
 
 MSI versions are only numbers, so `2.4.9.ng2.1` shows as `2.4.9.21` in the installed programs.
 
+## Chocolatey
+
+[`chocolatey`](chocolatey) is a Chocolatey package, `vagrant-rogue`, that downloads the MSI from the
+rogue release and installs it. The [Chocolatey workflow](.github/workflows/chocolatey.yml) tests
+installing, upgrading and uninstalling it. To build it:
+
+```powershell
+choco pack chocolatey\vagrant-rogue.nuspec
+```
+
+For a new version, publish the MSI on the rogue release first. Then change the version and links in
+`vagrant-rogue.nuspec`, and the URL and checksum in `tools\chocolateyInstall.ps1`.
+
 ## Other systems
 
 The macOS, AppImage and Arch builds have not been updated for Ruby 4.0.
