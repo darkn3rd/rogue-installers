@@ -6,7 +6,7 @@
 set -euo pipefail
 
 launcher="$(cygpath -u "${1:?Usage: build-substrate LAUNCHER OUTPUT.zip}")"
-output="$(cygpath -u "${2:?Usage: build-substrate LAUNCHER OUTPUT.zip}")"
+output="$(realpath -m "$(cygpath -u "${2:?Usage: build-substrate LAUNCHER OUTPUT.zip}")")"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 ruby_version=4.0.10
 
@@ -46,7 +46,7 @@ echo "$cacert_shasum  $embedded/cacert.pem" | sha256sum -c -
 # Not needed to run Vagrant or build plugins. The licenses in share/licenses stay.
 rm -rf "$embedded"/var/{cache,log} "$embedded"/var/lib/pacman "$embedded"/tmp/* "$embedded"/dev \
   "$embedded"/{usr,ucrt64}/share/{doc,emacs,fish,gtk-doc,info,locale,man}
-du -sh "$embedded" "$embedded"/* "$embedded"/ucrt64/* | sort -rh | head -25
+du -h --max-depth=2 "$embedded" | sort -rh | head -25
 
 mkdir -p "$(dirname "$output")"
 rm -f "$output"
