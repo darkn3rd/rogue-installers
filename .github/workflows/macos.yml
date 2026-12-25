@@ -15,9 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ROGUE_TAG: v2.4.9-ng2.1
+  # v2.4.9-ng2.1
+  ROGUE_COMMIT: be0a8a7e42e509f8299d0d9bb8983a99e712e365
   ROGUE_VERSION: 2.4.9.ng2.1
-  ROGUE_SHA256: 7b5f0cc9367d506b07865cc96785da3db4704c75bf60c451003ef5621002189b
 
 jobs:
   contents:
@@ -62,10 +62,10 @@ jobs:
         with:
           path: out/substrate_darwin_${{ matrix.arch }}.zip
           key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Build the Vagrant gem
+        run: ./package/build-gem "${ROGUE_COMMIT}" "${ROGUE_VERSION}" vagrant.gem
       - name: Install the Vagrant gem
         run: |
-          curl -fsSL -o vagrant.gem "https://github.com/darkn3rd/rogue/releases/download/${ROGUE_TAG}/vagrant-${ROGUE_VERSION}.gem"
-          echo "${ROGUE_SHA256}  vagrant.gem" | shasum -a 256 -c
           ./package/darwin/install_vagrant out/substrate_darwin_${{ matrix.arch }}.zip vagrant.gem installed_darwin_${{ matrix.arch }}.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
