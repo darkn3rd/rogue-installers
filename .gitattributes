@@ -2,3 +2,4 @@
 substrate/** text eol=lf
 package/darwin/** text eol=lf
 package/support/darwin/** text eol=lf
+package/build-gem text eol=lf

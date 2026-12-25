@@ -25,16 +25,18 @@ COPY substrate substrate
 COPY --from=launcher /src/bin bin
 RUN MAKEFLAGS="-j$(nproc)" ./substrate/run.sh /out
 
-FROM substrate AS install
-ARG ROGUE_TAG=v2.4.9-ng2.1
+FROM --platform=$BUILDPLATFORM ruby:3.4 AS gem
+# v2.4.9-ng2.1. For source that is not released yet, name another commit
+ARG ROGUE_COMMIT=be0a8a7e42e509f8299d0d9bb8983a99e712e365
 ARG ROGUE_VERSION=2.4.9.ng2.1
-ARG ROGUE_SHA256=7b5f0cc9367d506b07865cc96785da3db4704c75bf60c451003ef5621002189b
-# for a gem that is not released yet, name another place to get it from
-ARG ROGUE_URL=https://github.com/darkn3rd/rogue/releases/download/${ROGUE_TAG}/vagrant-${ROGUE_VERSION}.gem
+ARG ROGUE_REPO=https://github.com/darkn3rd/rogue.git
+COPY package/build-gem /build-gem
+RUN ROGUE_REPO="${ROGUE_REPO}" bash /build-gem "${ROGUE_COMMIT}" "${ROGUE_VERSION}" /vagrant.gem
+
+FROM substrate AS install
 COPY package package
-RUN curl -fsSL -o /vagrant.gem "${ROGUE_URL}" \
-  && echo "${ROGUE_SHA256}  /vagrant.gem" | sha256sum -c \
-  && ./package/install-vagrant /out/substrate_ubuntu_*.zip /vagrant.gem /installed
+COPY --from=gem /vagrant.gem /vagrant.gem
+RUN ./package/install-vagrant /out/substrate_ubuntu_*.zip /vagrant.gem /installed
 
 FROM --platform=$BUILDPLATFORM ruby:3.4 AS package
 ARG TARGETARCH
