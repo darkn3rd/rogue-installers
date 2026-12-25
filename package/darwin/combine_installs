@@ -79,7 +79,8 @@ while IFS= read -r -d '' path; do
         lipo "${path}" -verify_arch arm64 x86_64 || bad "${path}" "only has $(lipo -archs "${path}")"
     fi
 
-    codesign --verify "${path}" 2> /dev/null || [ "$(lipo -archs "${path}")" = "x86_64" ] ||
+    # macOS on arm64 does not run unsigned code. Static libraries cannot be signed.
+    [[ "${path}" = *.a ]] || [ "$(lipo -archs "${path}")" = "x86_64" ] ||
         codesign --verify --architecture arm64 "${path}" || bad "${path}" "has no valid arm64 signature"
 
     while IFS= read -r library; do

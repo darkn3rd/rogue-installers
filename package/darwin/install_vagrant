@@ -40,7 +40,9 @@ info "Installing Vagrant RubyGem..."
 gem install --platform ruby "${vagrant_gem}" || exit
 
 rm -f "${GEM_HOME}/cache/"*.gem
-find "${GEM_HOME}" \( -name '*.o' -o -name mkmf.log -o -name gem_make.out \) -delete || exit
+# What compiling Ruby and the gems left behind: object files, logs and debug symbols
+find "${embed_dir}" -type f \( -name '*.o' -o -name mkmf.log -o -name gem_make.out \) -delete || exit
+find "${embed_dir}" -type d -name '*.dSYM' -prune -exec rm -rf {} + || exit
 
 info "Packing Vagrant installation..."
 cd "${install_dir}" || exit
