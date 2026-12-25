@@ -24,6 +24,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: macos-15, arch: arm64 }
@@ -34,7 +35,6 @@ jobs:
           persist-credentials: false
       - name: Prepare
         run: |
-          brew install bash automake
           sudo xcode-select -s /Library/Developer/CommandLineTools
           sudo rm -rf /opt/vagrant
           sudo mkdir -p /opt/vagrant
@@ -44,6 +44,11 @@ jobs:
         with:
           path: out/substrate_darwin_${{ matrix.arch }}.zip
           key: substrate-${{ matrix.os }}-${{ hashFiles('substrate/**', 'go.mod', 'Makefile') }}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          go-version: stable
+          cache: false
       - name: Build the substrate
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
