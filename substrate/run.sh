@@ -318,8 +318,10 @@ if [[ "${target_os}" = "darwin" ]]; then
     # Only find the embedded libraries, not Homebrew's
     export PKG_CONFIG_LIBDIR="${PKG_CONFIG_PATH}"
 
-    # Set the host system value
-    build_host="${host_arch}-apple-darwin"
+    # Set the host system value. The listen gem only uses macOS's file notifications
+    # if Ruby was built for a versioned system, such as darwin24.
+    darwin="darwin$(uname -r | cut -d. -f1)"
+    build_host="${host_arch}-apple-${darwin}"
 
     # If we are cross compiling for an arm64 build, make the required adjustments
     if [ "${MACOS_TARGET}" = "arm64" ]; then
@@ -327,7 +329,7 @@ if [[ "${target_os}" = "darwin" ]]; then
 
         # arm64 requires a deployment target of at least 11
         macos_deployment_target="${macos_deployment_target:-11.0}"
-        target_host="arm64-apple-darwin"
+        target_host="arm64-apple-${darwin}"
 
         # Modifications required to configure scripts for cross building
         cross_configure+=(
@@ -386,7 +388,7 @@ if [[ "${target_os}" = "darwin" ]]; then
             # on latest
             macos_deployment_target="10.13"
         fi
-        target_host="x86_64-apple-darwin"
+        target_host="x86_64-apple-${darwin}"
 
         # Modifications required to configure scripts for cross building
         cross_configure+=(

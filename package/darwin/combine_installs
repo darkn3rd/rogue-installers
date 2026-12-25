@@ -75,7 +75,7 @@ while IFS= read -r -d '' path; do
     is_macho "${path}" || continue
 
     # These directories are for one processor each
-    if [[ "${path}" != *"/arm64-darwin/"* ]] && [[ "${path}" != *"/x86_64-darwin/"* ]]; then
+    if [[ "${path}" != *"/arm64-darwin"* ]] && [[ "${path}" != *"/x86_64-darwin"* ]]; then
         lipo "${path}" -verify_arch arm64 x86_64 || bad "${path}" "only has $(lipo -archs "${path}")"
     fi
 
