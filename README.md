@@ -1,8 +1,8 @@
 # rogue-installers
 
 This is an unofficial fork of [hashicorp/vagrant-installers](https://github.com/hashicorp/vagrant-installers).
-It builds the Linux and Windows packages of [darkn3rd/rogue](https://github.com/darkn3rd/rogue), with
-Ruby 4.0 included.
+It builds the Linux, macOS and Windows packages of [darkn3rd/rogue](https://github.com/darkn3rd/rogue),
+with Ruby 4.0 included.
 
 ## Linux
 
@@ -27,9 +27,25 @@ Windows Server 2022 and 2025. The MSI is an artifact of each run, named after it
 
 MSI versions are only numbers, so `2.4.9.ng2.1` shows as `2.4.9.21` in the installed programs.
 
+## macOS
+
+The [macOS workflow](.github/workflows/macos.yml) builds one package for Apple Silicon and Intel on
+GitHub, then tests it on macOS 15 and 26. The package is an artifact of each run, named `pkg`. It needs
+macOS 15 or newer.
+
+It is not signed, so macOS does not open it if it was downloaded with a browser. Either allow it in
+System Settings > Privacy & Security, or install it in a terminal:
+
+```bash
+sudo installer -pkg vagrant-rogue_2.4.9.ng2.1_darwin_universal.pkg -target /
+```
+
+It does not install next to HashiCorp's Vagrant, or on Intel next to Homebrew's `vagrant-rogue`. To
+remove it, run `sudo /opt/vagrant/uninstall-vagrant-rogue`.
+
 ## Other systems
 
-The macOS, AppImage and Arch builds have not been updated for Ruby 4.0.
+The AppImage and Arch builds have not been updated for Ruby 4.0.
 
 The rest of this file is the original README.
 
