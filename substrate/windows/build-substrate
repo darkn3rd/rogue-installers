@@ -25,12 +25,19 @@ packages=(
   "$p-ruby" "$p-gcc" "$p-pkgconf" "$p-libtool"
   "$p-curl-winssl" "$p-file" "$p-grep" "$p-libarchive" "$p-libiconv" "$p-libxml2" "$p-libxslt"
 )
-pacman --sync --refresh --noconfirm --root "$embedded" "${packages[@]}"
+# The install scripts can't run here: a Unix tool does not start from another copy of the same
+# version of MSYS2. The only one that matters sets up certificates, done below.
+pacman --sync --refresh --noconfirm --noscriptlet --root "$embedded" "${packages[@]}"
 pacman --query --root "$embedded" >"$embedded/packages.txt"
 
-# With only Windows in PATH, so that this finds any missing library
+# Started by a Windows program, for the reason above, as Vagrant does. With only Windows in PATH,
+# so that this finds any missing library.
 for tool in bash ssh rsync make; do
-  env -i SYSTEMROOT="$SYSTEMROOT" PATH=/c/Windows/System32 "$embedded/usr/bin/$tool.exe" "$([[ $tool == ssh ]] && echo -V || echo --version)"
+  flag=--version
+  [[ $tool == ssh ]] && flag=-V
+  (cd "$embedded/usr/bin" && env -i SYSTEMROOT="$SYSTEMROOT" PATH=/c/Windows/System32 \
+    MSYS2_ARG_CONV_EXCL='*' /c/Windows/System32/cmd.exe /d /c ".\\$tool.exe $flag") ||
+    { echo "$tool does not run" >&2; exit 1; }
 done
 
 ruby="$embedded/ucrt64/bin/ruby.exe"
@@ -47,6 +54,9 @@ cp "$root/substrate/common/gemrc" "$embedded/etc/gemrc"
 . <(grep -E '^cacert_' "$root/substrate/deps.sh")
 curl -fsSL --retry 3 -o "$embedded/cacert.pem" "https://curl.se/ca/cacert-$cacert_version.pem"
 echo "$cacert_shasum  $embedded/cacert.pem" | sha256sum -c -
+mkdir -p "$embedded/ucrt64/etc/ssl/certs"
+cp "$embedded/cacert.pem" "$embedded/ucrt64/etc/ssl/cert.pem"
+cp "$embedded/cacert.pem" "$embedded/ucrt64/etc/ssl/certs/ca-bundle.crt"
 
 # Not needed to run Vagrant or build plugins. The licenses in share/licenses stay.
 rm -rf "$embedded"/var/{cache,log} "$embedded"/var/lib/pacman "$embedded"/tmp/* "$embedded"/dev \
