@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Builds the Vagrant gem from the source of darkn3rd/rogue, as its releases only have
+# packages that include Ruby. Needs git and Ruby.
+#
+# Usage: package/build-gem COMMIT VERSION GEM
+#   ROGUE_REPO=URL   another repository to get the commit from
+set -euo pipefail
+
+commit="${1:?Usage: package/build-gem COMMIT VERSION GEM}"
+version="${2:?Usage: package/build-gem COMMIT VERSION GEM}"
+gem="${3:?Usage: package/build-gem COMMIT VERSION GEM}"
+repo="${ROGUE_REPO:-https://github.com/darkn3rd/rogue.git}"
+
+# the commit is also the checksum of the source, but a branch or tag name is not
+[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full commit hash: $commit" >&2; exit 1; }
+
+mkdir -p "$(dirname "$gem")"
+gem="$(cd "$(dirname "$gem")" && pwd)/$(basename "$gem")"
+dir="$(mktemp -d)"
+trap 'rm -rf "$dir"' EXIT
+
+git init -q "$dir/git"
+git -C "$dir/git" config core.autocrlf false
+git -C "$dir/git" fetch -q --depth 1 "$repo" "$commit"
+mkdir "$dir/src"
+git -C "$dir/git" archive FETCH_HEAD | tar -x -C "$dir/src"
+
+actual="$(cat "$dir/src/version.txt")"
+[[ "$actual" == "$version" ]] || { echo "The source is version $actual, not $version" >&2; exit 1; }
+
+(cd "$dir/src" && gem build vagrant.gemspec)
+mv "$dir/src/vagrant-$version.gem" "$gem"
