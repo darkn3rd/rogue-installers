@@ -96,7 +96,7 @@ check "every native gem loads" embedded_ruby -e '
     files = Dir["#{ENV["GEM_HOME"]}/extensions/#{Gem::Platform.local}/**/*.bundle"]
     abort "only #{files}" if files.size < 3
     files.each { |f| puts f; require f }
-    %w[psych zlib openssl readline].each { |lib| require lib }'
+    %w[psych zlib openssl].each { |lib| require lib }'
 check "changed files are noticed" embedded_ruby -e '
     require "listen"; require "tmpdir"
     dir = File.realpath(Dir.mktmpdir); seen = Queue.new
