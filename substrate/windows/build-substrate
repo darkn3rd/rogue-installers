@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Builds the Windows substrate: Ruby, and the tools Vagrant and its plugins need, from MSYS2's
+# UCRT64 packages. Run it in an MSYS2 login shell with MSYSTEM=UCRT64.
+#
+# Usage: build-substrate LAUNCHER OUTPUT.zip
+set -euo pipefail
+
+launcher="$(cygpath -u "${1:?Usage: build-substrate LAUNCHER OUTPUT.zip}")"
+output="$(cygpath -u "${2:?Usage: build-substrate LAUNCHER OUTPUT.zip}")"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+ruby_version=4.0.10
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+embedded="$work/embedded"
+mkdir -p "$work/bin" "$embedded"/{etc,tmp,var/lib/pacman,var/log}
+cp "$launcher" "$work/bin/vagrant.exe"
+
+p=mingw-w64-ucrt-x86_64
+packages=(
+  # Unix tools, for Vagrant and for building plugins
+  autoconf automake-wrapper bash bsdtar coreutils diffutils findutils gawk m4 make openssh patch
+  rsync sed
+  # Windows programs and libraries
+  "$p-ruby" "$p-gcc" "$p-pkgconf" "$p-libtool"
+  "$p-curl-winssl" "$p-file" "$p-grep" "$p-libarchive" "$p-libiconv" "$p-libxml2" "$p-libxslt"
+)
+pacman --sync --refresh --noconfirm --root "$embedded" "${packages[@]}"
+pacman --query --root "$embedded" >"$embedded/packages.txt"
+
+ruby="$embedded/ucrt64/bin/ruby.exe"
+"$ruby" -v
+"$ruby" -v | grep -qF "ruby $ruby_version" || { echo "Expected Ruby $ruby_version" >&2; exit 1; }
+
+# Makes mkmf turn paths into Unix ones with cygpath, which gives /ucrt64/... for this folder. The
+# full path would break make, as it has a space once installed in Program Files.
+rbconfig=("$embedded"/ucrt64/lib/ruby/[0-9]*/*/rbconfig.rb)
+sed -i 's/CONFIG\["build_os"\] = .*/CONFIG["build_os"] = "cygwin"/' "${rbconfig[0]}"
+grep -qF 'CONFIG["build_os"] = "cygwin"' "${rbconfig[0]}"
+
+cp "$root/substrate/common/gemrc" "$embedded/etc/gemrc"
+. <(grep -E '^cacert_' "$root/substrate/deps.sh")
+curl -fsSL --retry 3 -o "$embedded/cacert.pem" "https://curl.se/ca/cacert-$cacert_version.pem"
+echo "$cacert_shasum  $embedded/cacert.pem" | sha256sum -c -
+
+# Not needed to run Vagrant or build plugins. The licenses in share/licenses stay.
+rm -rf "$embedded"/var/{cache,log} "$embedded"/var/lib/pacman "$embedded"/tmp/* "$embedded"/dev \
+  "$embedded"/{usr,ucrt64}/share/{doc,emacs,fish,gtk-doc,info,locale,man}
+du -sh "$embedded" "$embedded"/* "$embedded"/ucrt64/* | sort -rh | head -25
+
+mkdir -p "$(dirname "$output")"
+rm -f "$output"
+(cd "$work" && bsdtar -a -cf "$output" bin embedded)

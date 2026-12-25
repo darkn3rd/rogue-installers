@@ -140,11 +140,12 @@ $Destination = Resolve-Path $Destination
 
 # Do a basic check on the version string that it
 # at least kind of resembles a version
-if ( ! ($VagrantVersion -match '(^[0-9]+\.[0-9]+\.[0-9]+)') ) {
+# at least kind of resembles a version. Windows versions
+# are only numbers, so 2.4.9.ng2.1 becomes 2.4.9.21
+if ( ! ($VagrantVersion -match '^([0-9]+\.[0-9]+\.[0-9]+)\.ng([0-9]+)(?:\.([0-9]))?$') ) {
     Write-Error "Vagrant version does not look like a valid version (${VagrantVersion})"
-} else {
-    $VagrantVersionCompat = $Matches[0]
 }
+$VagrantVersionCompat = "{0}.{1}" -f $Matches[1], (10 * [int]$Matches[2] + [int]$Matches[3])
 
 # Find required the WiX binaries. If these are not found
 # it will force an error.
@@ -177,16 +178,10 @@ Write-Output ""
 Write-Output "Unpacking Vagrant substrate..."
 Expand-Zipfile -Path $Substrate -Destination $BuildPath
 
-# Detect the architecture based on available path
-if ( Test-Path -Path "${BuildPath}\embedded\mingw64" ) {
-    $SubstrateArch = "64"
-    $CandleArch = "x64"
-} elseif ( Test-Path -Path "${BuildPath}\embedded\mingw32" ) {
-    $SubstrateArch = "32"
-    $CandleArch = "x86"
-} else {
-    Write-Error "Could not detect architecture from unpacked substrate"
+if ( ! ( Test-Path -Path "${BuildPath}\embedded\ucrt64" ) ) {
+    Write-Error "Could not find UCRT64 in unpacked substrate"
 }
+$CandleArch = "x64"
 
 # Unpack the installed artifact into the embedded directory
 Write-Output "Unpacking Vagrant installed artifact into substrate..."
@@ -217,18 +212,13 @@ $InstallerPath = $InstallerDirectory.FullName
 
 Write-Output "Building installer directory structure..."
 
-# Create an asset directory and copy in assets
+# The installer shows the license of Vagrant itself, as RTF
 New-Item -ItemType Directory -Path "${InstallerPath}\assets" | Out-Null
-Copy-Item "${PackageDirectory}\support\windows\bg_banner.bmp" `
-  -Destination "${InstallerPath}\assets\bg_banner.bmp"
-Copy-Item "${PackageDirectory}\support\windows\bg_dialog.bmp" `
-  -Destination "${InstallerPath}\assets\bg_dialog.bmp"
-Copy-Item "${PackageDirectory}\support\windows\license.rtf" `
-  -Destination "${InstallerPath}\assets\license.rtf"
-Copy-Item "${PackageDirectory}\support\windows\burn_logo.bmp" `
-  -Destination "${InstallerPath}\assets\burn_logo.bmp"
-Copy-Item "${PackageDirectory}\support\windows\vagrant.ico" `
-  -Destination "${InstallerPath}\assets\vagrant.ico"
+$License = Get-Content -Raw -Path (Join-Path $GemsDirectory "gems\vagrant-[0-9]*\LICENSE")
+$License = "This is an unofficial fork of HashiCorp's Vagrant, not a HashiCorp release: https://github.com/darkn3rd/rogue`n`n" + $License
+$License = $License -replace "\r","" -replace '([\\{}])','\$1' -replace "[\u201c\u201d]",'"' -replace "[\u2018\u2019]","'" -replace "`n","\par`n"
+$License = [regex]::Replace($License, '[^\x00-\x7f]', { param($c) "\u" + [int]$c.Value[0] + "?" })
+"{\rtf1\ansi\deff0{\fonttbl{\f0 Segoe UI;}}\fs18`n${License}}" | Out-File -Encoding ASCII -FilePath "${InstallerPath}\assets\license.rtf"
 
 # Now copy over the WiX configuration
 Copy-Item "${PackageDirectory}\support\windows\vagrant-en-us.wxl" `
@@ -245,15 +235,8 @@ $ConfigContent = Get-Content -Path "${PackageDirectory}\support\windows\vagrant-
 # to the installer directory)
 $ConfigContent = $ConfigContent -replace "%VERSION_NUMBER%",$VagrantVersionCompat
 $ConfigContent = $ConfigContent -replace "%BASE_DIRECTORY%",$InstallerPath
-# When installing into Program Files, pick the correct Program Files
-# to install into based on the architecture
-if ( $SubstrateArch -eq "64" ) {
-    $ConfigContent = $ConfigContent -replace "%PLATFORM%","x64"
-    $ConfigContent = $ConfigContent -replace "%PROGRAM_FILES%","ProgramFiles64Folder"
-} else {
-    $ConfigContent = $ConfigContent -replace "%PLATFORM%","x86"
-    $ConfigContent = $ConfigContent -replace "%PROGRAM_FILES%","ProgramFilesFolder"
-}
+$ConfigContent = $ConfigContent -replace "%PLATFORM%","x64"
+$ConfigContent = $ConfigContent -replace "%PROGRAM_FILES%","ProgramFiles64Folder"
 
 # Write config file with the updated content
 $ConfigContent | Out-File -Encoding ASCII -FilePath "${InstallerPath}\vagrant-config.wxi"
@@ -377,11 +360,7 @@ if ( $LightProc.ExitCode -ne 0 ) {
 
 # Package has been successfully built. Move it to the output
 # location and this is now complete.
-if ( $SubstrateArch -eq "64" ) {
-    $OutputPath = "${Destination}\vagrant_${VagrantVersion}_windows_amd64.msi"
-} else {
-    $OutputPath = "${Destination}\vagrant_${VagrantVersion}_windows_i686.msi"
-}
+$OutputPath = "${Destination}\vagrant-rogue_${VagrantVersion}_windows_amd64.msi"
 
 Move-Item -Force -Path .\vagrant.msi -Destination $OutputPath
 

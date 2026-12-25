@@ -1,0 +1,2 @@
+# Bash cannot run scripts with Windows line endings
+substrate/** text eol=lf

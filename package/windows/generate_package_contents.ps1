@@ -136,27 +136,12 @@ Write-Output ""
 Write-Output "Unpacking Vagrant substrate..."
 Expand-Zipfile -Path $Substrate -Destination $BuildPath
 
-# Detect the architecture based on available path
-if ( Test-Path -Path "${BuildPath}\embedded\mingw64" ) {
-    $SubstrateArch = "64"
-} elseif ( Test-Path -Path "${BuildPath}\embedded\mingw32" ) {
-    $SubstrateArch = "32"
-} else {
-    Write-Error "Could not detect architecture from unpacked substrate"
-}
-
-# Define the mingw directory and mingw architecture directory
-$MingwName = "mingw${SubstrateArch}"
-$MingwDirectory = "/${MingwName}"
-if ( $SubstrateArch -eq "64" ) {
-    $MingwArchDirectory = "${MingwDirectory}/x86_64-w64-mingw32"
-} else {
-    $MingwArchDirectory = "${MingwDirectory}/i686-w64-mingw32"
+if ( ! ( Test-Path -Path "${BuildPath}\embedded\ucrt64" ) ) {
+    Write-Error "Could not find UCRT64 in unpacked substrate"
 }
 
 # Define some paths to make a little things cleaner
-$RubyCmdPath = "${BuildPath}\embedded${MingwDirectory}\bin\ruby.exe"
-$GemCmdPath = "${BuildPath}\embedded${MingwDirectory}\bin\gem"
+$RubyCmdPath = "${BuildPath}\embedded\ucrt64\bin\ruby.exe"
 
 Write-Output "Starting Vagrant gem installation process..."
 
@@ -170,27 +155,22 @@ $env:GEM_HOME = $env:GEM_PATH
 $env:GEMRC = "${EmbeddedDirectory}\etc\gemrc"
 
 # Update the local Path to include executables from the substrate
-$env:Path = "${EmbeddedDirectory}\${MingwName}\bin;${EmbeddedDirectory}\usr\bin;${env:Path}"
+$env:Path = "${EmbeddedDirectory}\ucrt64\bin;${EmbeddedDirectory}\usr\bin;${env:Path}"
 
-# Set build flags. These need to be set in the context of
-# the running process which will have an adjusted location
-# for root. The embedded directory will be the root directory.
-# This is why the mingw paths are referenced from root and not
-# the actual build directory they are within
-$env:CFLAGS = "-I${MingwArchDirectory}/include -I${MingwDirectory}/include -I/usr/include"
-$env:CPPFLAGS = $env:CFLAGS
-$env:LDFLAGS = "-L${MingwArchDirectory}/lib -L${MingwDirectory}/lib -L/usr/lib"
-$env:PKG_CONFIG_PATH = "${MingwDirectory}/lib/pkgconfig;/usr/lib/pkgconfig"
+# Set build flags, for gems that do not support C23, the default since gcc 15. The
+# paths do not need to be set, as gcc finds its own headers and libraries.
+$env:CFLAGS = "-O2 -std=gnu17"
+$env:PKG_CONFIG_PATH = "/ucrt64/lib/pkgconfig"
 $env:TMPDIR = $env:TEMP
 $env:TMP = $env:TEMP
 
 # Set the path to the SSL certificate bundle for rubygems to use
-$env:SSL_CERT_FILE = "${EmbeddedDirectory}\cert.pem"
+$env:SSL_CERT_FILE = "${EmbeddedDirectory}\cacert.pem"
 
 # Install the pkg-config gem
 $PkgCfgProc = Start-Process `
   -File $RubyCmdPath `
-  -ArgumentList $GemCmdPath,"install","pkg-config" `
+  -ArgumentList "-S","gem","install","pkg-config" `
   -NoNewWindow `
   -PassThru
 $junkhandle = $PkgCfgProc.Handle
@@ -200,14 +180,10 @@ if ( $PkgCfgProc.ExitCode -ne 0 ) {
     Write-Error "Failed to install pkg-config gem"
 }
 
-# The grpc rubygem needs to be modified before its extension is
-# built. Set the script to do that.
-$env:RUBYGEMS_POST_EXTRACT_HOOK = "${ScriptDirectory}\grpc-extconf-fix"
-
 # Start the install process
 $GemProc = Start-Process `
   -File $RubyCmdPath `
-  -ArgumentList $GemCmdPath,"install","--platform","ruby",$VagrantGem `
+  -ArgumentList "-S","gem","install","--platform","ruby",$VagrantGem `
   -NoNewWindow `
   -PassThru
 # Cache the process handle. It doesn't ever get used
@@ -231,11 +207,7 @@ Write-Output "Creating installed artifact..."
 # Create the artifact
 Compress-Zipfile -SourceDirectory "${GemsDirectory}" -Destination "${WorkPath}\installed.zip"
 
-if ( $SubstrateArch -eq "64" ) {
-    $OutputPath = "${Destination}\installed_windows_x86_64.zip"
-} else {
-    $OutputPath = "${Destination}\installed_windows_386.zip"
-}
+$OutputPath = "${Destination}\installed_windows_x86_64.zip"
 
 # Place the artifact in the destination
 Move-Item -Force -Path "${WorkPath}\installed.zip" -Destination $OutputPath
