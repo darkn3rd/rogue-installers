@@ -23,12 +23,22 @@
              Manufacturer="!(loc.ManufacturerName)"
              Platform="$(var.Platform)" />
 
+    <!-- HashiCorp's package installs to the same folder, so the two can not be installed together -->
+    <Upgrade Id="$(var.HashiCorpUpgradeCode)">
+      <UpgradeVersion Minimum="0.0.0" IncludeMinimum="yes" OnlyDetect="yes" Property="HASHICORPVAGRANT" />
+    </Upgrade>
+    <Condition Message="HashiCorp's Vagrant is installed. Please remove it first, as Vagrant (rogue) installs to the same folder. Setup will now exit.">
+      <![CDATA[Installed OR NOT HASHICORPVAGRANT]]>
+    </Condition>
+
+    <!-- Windows only compares the first three numbers of a version, so 2.4.9.20 and 2.4.9.21
+         are the same to it. AllowSameVersionUpgrades lets one replace the other. -->
     <!-- Disallow installing older versions until the new version is removed -->
     <!-- Note that this creates the RemoveExistingProducts action -->
-    <MajorUpgrade DowngradeErrorMessage="A later version of Vagrant is installed. Please remove this version first. Setup will now exit."
+    <MajorUpgrade DowngradeErrorMessage="A later version of Vagrant (rogue) is installed. Please remove this version first. Setup will now exit."
                   Schedule="afterInstallInitialize"
                   AllowDowngrades="no"
-                  AllowSameVersionUpgrades="no"
+                  AllowSameVersionUpgrades="yes"
                   IgnoreRemoveFailure="no" />
 
     <!-- The source media for the installer -->
@@ -37,20 +47,11 @@
            CompressionLevel="high"
            EmbedCab="yes" />
 
-    <!-- Require Windows NT Kernel -->
-    <Condition Message="This application is only supported on Windows 2000 or higher.">
-      <![CDATA[Installed or (VersionNT >= 500)]]>
+    <Condition Message="This application is only supported on Windows 10, Windows Server 2016 or higher.">
+      <![CDATA[Installed or (VersionNT >= 603)]]>
     </Condition>
 
-    <!-- Some steps for our installation -->
-    <InstallExecuteSequence>
-      <ScheduleReboot After="InstallFinalize"/>
-    </InstallExecuteSequence>
-
-    <!-- Include application icon for add/remove programs -->
-    <Icon Id="icon.ico" SourceFile="$(var.BaseDirectory)\assets\vagrant.ico" />
-    <Property Id="ARPPRODUCTICON" Value="icon.ico" />
-    <Property Id="ARPHELPLINK" Value="https://www.vagrantup.com" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/darkn3rd/rogue" />
 
     <!--
         This will force all files to replaced regardless of file version status.
@@ -69,7 +70,7 @@
       <Directory Id="$(var.ProgramFilesInstallLocation)">
         <Directory Id="INSTALLDIR" Name="Vagrant">
           <Component Id="VagrantBin"
-                     Guid="12a01bfc-ae9e-4543-8a32-47865cc03071">
+                     Guid="a691eb9b-732b-4b74-ad4f-3cc1809b7195">
             <CreateFolder />
             <!--
                 Add our bin dir to the PATH so people can use
@@ -97,7 +98,5 @@
     <UIRef Id="WixUI_Minimal" />
 
     <WixVariable Id="WixUILicenseRtf" Value="$(var.BaseDirectory)\assets\license.rtf" />
-    <WixVariable Id="WixUIDialogBmp" Value="$(var.BaseDirectory)\assets\bg_dialog.bmp" />
-    <WixVariable Id="WixUIBannerBmp" Value="$(var.BaseDirectory)\assets\bg_banner.bmp" />
   </Product>
 </Wix>

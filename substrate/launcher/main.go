@@ -84,8 +84,12 @@ func main() {
 	mingwArchDir := "x86_64-w64-mingw32"
 	mingwDir := "mingw64"
 	if runtime.GOOS == "windows" {
+		// MSYS2 is replacing mingw64 with ucrt64
+		if _, err := os.Stat(filepath.Join(embeddedDir, "ucrt64")); err == nil {
+			mingwDir = "ucrt64"
+		}
 		// Check if we are in a 32bit or 64bit install
-		mingwTestPath := filepath.Join(embeddedDir, "mingw64")
+		mingwTestPath := filepath.Join(embeddedDir, mingwDir)
 		if _, err := os.Stat(mingwTestPath); err != nil {
 			if debug {
 				log.Printf("launcher: detected 32bit Windows installation")
@@ -162,6 +166,11 @@ func main() {
 		"VAGRANT_INSTALLER_ENV":          "1",
 		"VAGRANT_INSTALLER_EMBEDDED_DIR": embeddedDir,
 		"VAGRANT_INSTALLER_VERSION":      "2",
+	}
+
+	// Vagrant's own update check offers HashiCorp's releases, so it is off unless asked for
+	if _, ok := os.LookupEnv("VAGRANT_CHECKPOINT_DISABLE"); !ok {
+		newEnv["VAGRANT_CHECKPOINT_DISABLE"] = "1"
 	}
 
 	// Unset any RUBYOPT, we don't want this bleeding into our runtime

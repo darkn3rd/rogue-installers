@@ -1,0 +1,101 @@
+# Builds the Windows package, vagrant-rogue_VERSION_windows_amd64.msi, and tests it
+name: windows
+
+on:
+  push:
+    branches: [windows-msi]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # v2.4.9-ng2.1
+  ROGUE_COMMIT: be0a8a7e42e509f8299d0d9bb8983a99e712e365
+  ROGUE_VERSION: 2.4.9.ng2.1
+
+jobs:
+  contents:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the launcher
+        shell: bash
+        run: |
+          mkdir bin
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o bin/vagrant.exe ./substrate/launcher
+      - name: Build the substrate
+        run: C:\msys64\usr\bin\bash.exe -lc './substrate/windows/build-substrate bin/vagrant.exe out/substrate_windows_x86_64.zip'
+        env:
+          MSYSTEM: UCRT64
+          CHERE_INVOKING: 1
+      - name: Build the Vagrant gem
+        shell: bash
+        run: ./package/build-gem "${ROGUE_COMMIT}" "${ROGUE_VERSION}" vagrant.gem
+      - name: Install the Vagrant gem
+        run: |
+          .\package\windows\generate_package_contents.ps1 -Substrate out\substrate_windows_x86_64.zip -VagrantGem vagrant.gem -Destination out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contents
+          path: out
+          compression-level: 0
+          retention-days: 3
+
+  msi:
+    needs: contents
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        # 2.4.9.ng2 has the same contents, and is only for testing upgrades
+        version: [2.4.9.ng2.1, 2.4.9.ng2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: contents
+          path: out
+      - name: Build the MSI
+        run: |
+          .\package\windows\build_vagrant_msi.ps1 -Substrate out\substrate_windows_x86_64.zip -Installed out\installed_windows_x86_64.zip -VagrantVersion ${{ matrix.version }} -Destination dist
+          Get-FileHash dist\*.msi | Format-List
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msi-${{ matrix.version }}
+          path: dist
+          compression-level: 0
+          retention-days: 14
+
+  test:
+    needs: msi
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, args: "" }
+          - { os: windows-2025, args: "-OlderMsi msi\\vagrant-rogue_2.4.9.ng2_windows_amd64.msi" }
+          - { os: windows-2025, args: "-HashiCorp" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: msi-*
+          path: msi
+          merge-multiple: true
+      - run: .\package\windows\test_msi.ps1 -Msi msi\vagrant-rogue_2.4.9.ng2.1_windows_amd64.msi ${{ matrix.args }}
