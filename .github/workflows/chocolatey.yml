@@ -1,0 +1,51 @@
+# Builds the Chocolatey package, vagrant-rogue, and tests it with the MSI of the rogue release
+name: chocolatey
+
+on:
+  push:
+    branches: [chocolatey]
+  pull_request:
+    paths: [chocolatey/**, .github/workflows/chocolatey.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: chocolatey-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, test: install }
+          - { os: windows-2025, test: upgrade }
+          - { os: windows-2025, test: hashicorp }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.test == 'install'
+        run: .\chocolatey\test.ps1
+      # The Windows workflow makes this one only for testing, and keeps it for 14 days
+      - if: matrix.test == 'upgrade'
+        run: |
+          $run = gh run list --workflow windows.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+          gh run download $run --name msi-2.4.9.ng2 --dir older
+          if ($LASTEXITCODE -ne 0) { throw "Run the Windows workflow first" }
+          .\chocolatey\test.ps1 -OlderMsi older\vagrant-rogue_2.4.9.ng2_windows_amd64.msi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: matrix.test == 'hashicorp'
+        run: .\chocolatey\test.ps1 -HashiCorp
+      - if: matrix.test == 'install'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vagrant-rogue-nupkg
+          path: ${{ runner.temp }}\packages\*.nupkg
